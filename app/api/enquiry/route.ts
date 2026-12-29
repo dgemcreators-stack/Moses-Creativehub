@@ -1,0 +1,17 @@
+import {NextResponse} from 'next/server';
+import {createClient} from '@supabase/supabase-js';
+export const runtime='nodejs';
+export async function POST(req:Request){
+ try{
+  const body=await req.json();
+  if(!body?.details||typeof body.details!=='object'||Array.isArray(body.details))return NextResponse.json({error:'Invalid enquiry'}, {status:400});
+  const token=String(body.token||'');
+  if(!token||!process.env.TURNSTILE_SECRET_KEY)return NextResponse.json({error:'Enquiry verification is not configured.'},{status:503});
+  const verify=await fetch('https://challenges.cloudflare.com/turnstile/v0/siteverify',{method:'POST',headers:{'Content-Type':'application/x-www-form-urlencoded'},body:new URLSearchParams({secret:process.env.TURNSTILE_SECRET_KEY,response:token})});
+  const verdict=await verify.json();if(!verdict.success)return NextResponse.json({error:'Verification failed.'},{status:400});
+  if(!process.env.NEXT_PUBLIC_SUPABASE_URL||!process.env.SUPABASE_SERVICE_ROLE_KEY)return NextResponse.json({error:'Enquiry storage is not configured.'},{status:503});
+  const supabase=createClient(process.env.NEXT_PUBLIC_SUPABASE_URL,process.env.SUPABASE_SERVICE_ROLE_KEY);
+  const {error}=await supabase.from('enquiries').insert({details:body.details});if(error)throw error;
+  return NextResponse.json({ok:true});
+ }catch(e){return NextResponse.json({error:'Unable to process enquiry.'},{status:500})}
+}
