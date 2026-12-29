@@ -1,0 +1,21 @@
+-- Run in Supabase SQL editor as project owner.
+create table public.admins(user_id uuid primary key references auth.users(id) on delete cascade);
+alter table public.admins enable row level security;
+create policy "read own admin membership" on public.admins for select to authenticated using (user_id=auth.uid());
+create function public.is_studio_admin() returns boolean language sql stable security definer set search_path=public as $$ select exists(select 1 from public.admins where user_id=auth.uid()); $$;
+revoke all on function public.is_studio_admin() from public;
+grant execute on function public.is_studio_admin() to authenticated, anon;
+create table public.projects(id uuid primary key default gen_random_uuid(),title text not null check(char_length(title) between 1 and 200),category text not null,description text not null default '',image text not null,featured boolean not null default false,published boolean not null default false,sort_order integer not null default 0,created_at timestamptz default now());
+alter table public.projects enable row level security;
+create policy "published projects" on public.projects for select using (published);
+create policy "admin projects" on public.projects for all to authenticated using (public.is_studio_admin()) with check (public.is_studio_admin());
+create table public.enquiries(id uuid primary key default gen_random_uuid(),details jsonb not null check (jsonb_typeof(details)='object' and octet_length(details::text)<16000),created_at timestamptz default now());
+alter table public.enquiries enable row level security;
+create policy "admin enquiries" on public.enquiries for all to authenticated using(public.is_studio_admin()) with check(public.is_studio_admin());
+grant select on public.projects to anon, authenticated;
+grant insert,update,delete on public.projects to authenticated;
+grant select,insert,update,delete on public.enquiries to authenticated;
+grant select on public.admins to authenticated;
+insert into storage.buckets(id,name,public,file_size_limit,allowed_mime_types) values('portfolio','portfolio',true,5000000,array['image/jpeg','image/png','image/webp']);
+create policy "admin upload portfolio" on storage.objects for insert to authenticated with check(bucket_id='portfolio' and public.is_studio_admin());
+create policy "admin manage portfolio" on storage.objects for all to authenticated using(bucket_id='portfolio' and public.is_studio_admin()) with check(bucket_id='portfolio' and public.is_studio_admin());
