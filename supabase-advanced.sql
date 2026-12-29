@@ -1,0 +1,26 @@
+-- Run after supabase.sql and supabase-extensions.sql.
+create table public.media_assets(id uuid primary key default gen_random_uuid(),path text not null unique,url text not null,name text not null,alt text not null default '',created_at timestamptz default now());
+alter table public.media_assets enable row level security;
+create policy "admin media" on public.media_assets for all to authenticated using(public.is_studio_admin()) with check(public.is_studio_admin());
+grant select,insert,update,delete on public.media_assets to authenticated;
+create table public.testimonials(id uuid primary key default gen_random_uuid(),name text not null,business text not null default '',quote text not null,photo text not null default '',approved boolean not null default false,sort_order integer not null default 0);
+alter table public.testimonials enable row level security;
+create policy "approved testimonials" on public.testimonials for select using(approved);
+create policy "admin testimonials" on public.testimonials for all to authenticated using(public.is_studio_admin()) with check(public.is_studio_admin());
+grant select on public.testimonials to anon,authenticated;
+grant insert,update,delete on public.testimonials to authenticated;
+create table public.client_concepts(id uuid primary key default gen_random_uuid(),project_id uuid not null references public.client_projects(id) on delete cascade,title text not null,storage_path text not null,created_at timestamptz default now());
+alter table public.client_concepts enable row level security;
+create policy "own concepts" on public.client_concepts for select to authenticated using(exists(select 1 from public.client_projects p where p.id=project_id and p.user_id=auth.uid()));
+create policy "admin concepts" on public.client_concepts for all to authenticated using(public.is_studio_admin()) with check(public.is_studio_admin());
+grant select,insert,update,delete on public.client_concepts to authenticated;
+create table public.client_approvals(id uuid primary key default gen_random_uuid(),concept_id uuid not null references public.client_concepts(id) on delete cascade,user_id uuid not null references auth.users(id) on delete cascade,decision text not null check(decision in ('approved','revision')),note text not null default '' check(char_length(note)<=4000),created_at timestamptz default now(),unique(concept_id,user_id));
+alter table public.client_approvals enable row level security;
+create policy "own approvals read" on public.client_approvals for select to authenticated using(user_id=auth.uid());
+create policy "own approvals insert" on public.client_approvals for insert to authenticated with check(user_id=auth.uid() and exists(select 1 from public.client_concepts c join public.client_projects p on p.id=c.project_id where c.id=concept_id and p.user_id=auth.uid()));
+create policy "own approvals update" on public.client_approvals for update to authenticated using(user_id=auth.uid()) with check(user_id=auth.uid() and exists(select 1 from public.client_concepts c join public.client_projects p on p.id=c.project_id where c.id=concept_id and p.user_id=auth.uid()));
+create policy "admin approvals" on public.client_approvals for all to authenticated using(public.is_studio_admin()) with check(public.is_studio_admin());
+grant select,insert,update,delete on public.client_approvals to authenticated;
+insert into storage.buckets(id,name,public,file_size_limit,allowed_mime_types) values('client-files','client-files',false,10000000,array['image/jpeg','image/png','image/webp','application/pdf']);
+create policy "admin private files" on storage.objects for all to authenticated using(bucket_id='client-files' and public.is_studio_admin()) with check(bucket_id='client-files' and public.is_studio_admin());
+create policy "client assigned files" on storage.objects for select to authenticated using(bucket_id='client-files' and exists(select 1 from public.client_concepts c join public.client_projects p on p.id=c.project_id where c.storage_path=name and p.user_id=auth.uid()));
