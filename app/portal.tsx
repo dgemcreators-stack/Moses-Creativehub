@@ -1,0 +1,10 @@
+"use client";
+import {useEffect,useState} from 'react';
+import {db} from '../lib/db';
+type Item={id:string;title:string;status:string;updates:string;milestones:unknown[]};
+export default function Portal(){
+ const [ready,R]=useState(false),[uid,U]=useState(''),[email,E]=useState(''),[password,P]=useState(''),[items,I]=useState<Item[]>([]),[msg,M]=useState(''),[feedback,F]=useState<Record<string,string>>({});
+ useEffect(()=>{if(!db){R(true);return}db.auth.getUser().then(async({data})=>{if(data.user){U(data.user.id);const {data:rows,error}=await db!.from('client_projects').select('*').eq('user_id',data.user.id);if(error)M(error.message);else I(rows||[])}R(true)})},[]);
+ async function send(id:string){if(!db||!feedback[id]?.trim())return;const {error}=await db.from('client_feedback').insert({project_id:id,user_id:uid,message:feedback[id].trim()});M(error?error.message:'Feedback saved.');if(!error)F(v=>({...v,[id]:''}))}
+ return <section className="section inner"><small>PRIVATE / CLIENT PORTAL</small><h2>Client workspace.</h2>{!db?<p>Client portal is not yet configured.</p>:!ready?<p>Loading workspace…</p>:!uid?<form className="form" onSubmit={async e=>{e.preventDefault();const {error}=await db!.auth.signInWithPassword({email,password});if(error)M(error.message);else location.reload()}}><label>Email<input type="email" required value={email} onChange={e=>E(e.target.value)}/></label><label>Password<input type="password" required value={password} onChange={e=>P(e.target.value)}/></label><button className="dark">Sign in</button></form>:<><button onClick={async()=>{await db!.auth.signOut();location.reload()}}>Sign out</button>{!items.length&&<p>No projects assigned yet.</p>}{items.map(x=><article key={x.id} className="section"><h3>{x.title}</h3><p>Status: {x.status}</p><p>{x.updates}</p>{x.milestones?.length>0&&<pre>{JSON.stringify(x.milestones,null,2)}</pre>}<label>Project feedback<textarea value={feedback[x.id]||''} onChange={e=>F(v=>({...v,[x.id]:e.target.value}))}/></label><button className="dark" onClick={()=>send(x.id)}>Send feedback</button></article>)}</>}{msg&&<p role="status">{msg}</p>}</section>
+}
