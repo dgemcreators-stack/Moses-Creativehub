@@ -1,27 +1,23 @@
 # Moses Creativehub
-Strategic creative studio website built with Next.js 15, React 19 and Supabase.
+
+Next.js creative studio website with Supabase backend.
 
 ## Setup
 1. Install Node.js 22 and run `npm install`.
-2. Copy .env.example to .env.local and configure Supabase and Cloudflare Turnstile.
-3. Run supabase.sql, then supabase-extensions.sql in the Supabase SQL editor on a fresh project.
-4. Create an Auth user and add their UUID to public.admins as the database owner.
-5. Run `npm run dev`. Visit /admin to manage content and /portal for client access.
-6. Run `npm run build` before deployment. Configure environment variables in your hosting provider. Never expose service role or Turnstile secret keys to the browser.
+2. Copy .env.example to .env.local. Configure Supabase URL, anon key, server-only service role key, and Cloudflare Turnstile keys.
+3. On a fresh Supabase project run, in order: supabase.sql, supabase-extensions.sql, supabase-advanced.sql.
+4. Create an Auth user in Supabase and insert their UUID into public.admins as database owner. Never expose the service role key.
+5. Run `npm run dev`; open /admin to manage the studio. Create client Auth accounts in Supabase and assign projects in admin.
+6. Run `npm run build` before deployment. Configure environment variables in the hosting provider.
 
-## Implemented
-- Responsive studio homepage, portfolio, case studies, services, about and contact.
-- Multi-step enquiry with server-side Turnstile verification and Supabase storage.
-- Admin project creation, publishing, deletion, case study editing and studio settings.
-- Client project assignment, status updates and feedback with row-level security.
-- Basic SEO metadata, crawler rules and GitHub Actions build workflow.
+## Features
+- Responsive studio, portfolio, case studies, services, enquiry form and contact.
+- Admin project editor, multiple gallery uploads, media library, settings and testimonial editor.
+- Private client concepts with signed URLs, feedback and approval/revision decisions.
+- Supabase row-level policies restrict client data; public portfolio storage is separate from private client files.
+- Enquiries require server-side Turnstile verification and are saved in the database.
 
-## Remaining before production
-- Full media library, multi-image upload and gallery management.
-- Complete editable service, testimonial, navigation and SEO management.
-- Client concept approval, private deliverable downloads and milestones editor.
-- Full enquiry file uploads, rate limiting and validation hardening.
-- End-to-end testing, security review and deployment configuration.
-- Configure official logo, real portfolio projects and contact details.
+## Before production
+Run the latest GitHub Actions build and test the deployed site with separate admin and client accounts. Verify cross-client access is denied, uploads and approvals persist, and enquiry verification works. Configure actual brand assets, contact details and projects. Review storage policies, rate limiting, backups and accessibility. Client signed URLs expire after five minutes. No real projects or testimonials are seeded.
 
-Client accounts are created by the administrator in Supabase Auth; assign projects using their Auth UUID in the admin dashboard. No client or project data is seeded. Portal and enquiry submission require configured services.
+The media library currently warns before deletion but does not automatically check project references. Content settings include studio text and service descriptions (JSON object keyed by service name). Full navigation and SEO editing, enquiry attachments, image optimisation and automated end-to-end security tests remain future work. Do not deploy until configuration and security checks are complete.
