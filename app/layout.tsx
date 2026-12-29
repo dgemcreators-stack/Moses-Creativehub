@@ -1,4 +1,12 @@
 import './style.css';
 import type {Metadata} from 'next';
-export const metadata:Metadata={title:'Moses Creativehub | Strategic Creative Studio',description:'Strategic visual experiences for businesses, founders and brands ready to make an impact.'};
+import {createClient} from '@supabase/supabase-js';
+export async function generateMetadata():Promise<Metadata>{
+ let s:Record<string,string>={};
+ const url=process.env.NEXT_PUBLIC_SUPABASE_URL,key=process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY;
+ if(url&&key){try{const db=createClient(url,key);const {data}=await db.from('site_settings').select('content').eq('id','studio').maybeSingle();s=data?.content||{};}catch{}}
+ const title=s.seoTitle||'Moses Creativehub | Strategic Creative Studio';
+ const description=s.seoDescription||'Strategic visual experiences for businesses, founders and brands ready to make an impact.';
+ return {title,description,openGraph:{title,description,type:'website',siteName:'Moses Creativehub'}};
+}
 export default function Layout({children}:{children:React.ReactNode}){return <html lang="en"><body>{children}</body></html>}
