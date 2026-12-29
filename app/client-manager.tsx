@@ -2,7 +2,7 @@
 import {useState,useEffect} from 'react';
 import {db} from '../lib/db';
 type Row={id:string;user_id:string;title:string;status:string;updates:string;milestones:unknown[]};
-const statuses=['Enquiry Received','Under Review','Strategy','Design in Progress','Revision','Awaiting Approval','Completed','Delivered'];
+const statuses=['Enquiry Received','Under Review','Strategy','Design in Progress','Revision','Awaiting Approval','Changes Requested','Approved','Completed','Delivered'];
 export default function ClientManager(){
  const [rows,R]=useState<Row[]>([]),[user,U]=useState(''),[title,T]=useState(''),[status,S]=useState(statuses[0]),[updates,V]=useState(''),[id,I]=useState(''),[msg,M]=useState(''),[feedback,F]=useState<{id:string;message:string}[]>([]);
  async function refresh(){if(!db)return;const a=await db.from('client_projects').select('*');if(a.error)M(a.error.message);else R(a.data||[]);const b=await db.from('client_feedback').select('id,message');if(!b.error)F(b.data||[])}
