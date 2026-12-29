@@ -1,0 +1,11 @@
+"use client";
+import {useEffect,useState} from 'react';
+import {db} from '../lib/db';
+export type Settings={name?:string;headline?:string;description?:string;about?:string;mission?:string;philosophy?:string;logo?:string;portrait?:string;whatsapp?:string;email?:string;instagram?:string;linkedin?:string;x?:string;behance?:string;tagline?:string};
+const keys:(keyof Settings)[]=['name','headline','description','about','mission','philosophy','logo','portrait','whatsapp','email','instagram','linkedin','x','behance','tagline'];
+export function SettingsEditor(){
+ const [v,V]=useState<Settings>({}),[msg,M]=useState('');
+ useEffect(()=>{if(db)db.from('site_settings').select('content').eq('id','studio').maybeSingle().then(({data,error})=>{if(error)M(error.message);else V(data?.content||{})})},[]);
+ return <section className="section"><small>STUDIO SETTINGS</small><h2>Website content.</h2><form className="form" onSubmit={async e=>{e.preventDefault();if(!db)return;const {error}=await db.from('site_settings').upsert({id:'studio',content:v});M(error?error.message:'Settings saved.')}}>{keys.map(k=><label key={k}>{k}<input value={v[k]||''} onChange={e=>V({...v,[k]:e.target.value})}/></label>)}<button className="dark">Save settings</button></form>{msg&&<p role="status">{msg}</p>}</section>
+}
+export function useSettings(){const [v,V]=useState<Settings>({});useEffect(()=>{if(db)db.from('site_settings').select('content').eq('id','studio').maybeSingle().then(({data})=>V(data?.content||{}))},[]);return v}
