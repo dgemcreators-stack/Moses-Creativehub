@@ -1,10 +1,10 @@
 "use client";
-import {useState} from 'react';
+
 const codes='NG:234 GH:233 KE:254 ZA:27 UG:256 TZ:255 RW:250 ET:251 EG:20 MA:212 DZ:213 TN:216 SN:221 CM:237 CI:225 ML:223 NE:227 BF:226 BJ:229 TG:228 GN:224 GM:220 SL:232 LR:231 GA:241 CG:242 CD:243 AO:244 ZM:260 ZW:263 MW:265 MZ:258 BW:267 NA:264 SD:249 SS:211 SO:252 DJ:253 ER:291 MG:261 MU:230 SC:248 CV:238 US:1 CA:1 GB:44 IE:353 FR:33 DE:49 ES:34 IT:39 PT:351 NL:31 BE:32 CH:41 AT:43 SE:46 NO:47 DK:45 FI:358 IS:354 PL:48 CZ:420 SK:421 HU:36 RO:40 BG:359 GR:30 HR:385 RS:381 SI:386 UA:380 RU:7 TR:90 IN:91 PK:92 BD:880 LK:94 NP:977 CN:86 HK:852 TW:886 JP:81 KR:82 SG:65 MY:60 ID:62 PH:63 TH:66 VN:84 AU:61 NZ:64 AE:971 SA:966 QA:974 KW:965 BH:973 OM:968 IL:972 JO:962 LB:961 IQ:964 IR:98 AF:93 BR:55 AR:54 CL:56 CO:57 PE:51 MX:52 EC:593 UY:598 PY:595 BO:591 VE:58 PA:507 CR:506 GT:502 HN:504 SV:503 NI:505 DO:1 JM:1 TT:1 BS:1 BB:1 CU:53 HT:509 PR:1'.split(' ').map(x=>{const [country,dial]=x.split(':');return {country,dial}});
 const names=new Intl.DisplayNames(['en'],{type:'region'});
 const label=(c:{country:string;dial:string})=>`${names.of(c.country)||c.country} (+${c.dial})`;
-export default function PhoneInput({onChange}:{onChange:(value:string)=>void}){
- const [country,C]=useState('NG'),[number,N]=useState('');
+export default function PhoneInput({onChange,country,number,setCountry,setNumber}:{onChange:(value:string)=>void;country:string;number:string;setCountry:(v:string)=>void;setNumber:(v:string)=>void}){
+ const C=setCountry,N=setNumber;
  const dial=codes.find(c=>c.country===country)?.dial||'234';
  const update=(c:string,n:string)=>{const d=codes.find(x=>x.country===c)?.dial||'234';const digits=n.replace(/\\D/g,'');const local=d==='39'?digits:digits.replace(/^0+/,'');onChange(local?'+'+d+local:'')};
  return <fieldset style={{border:0,padding:0,margin:0,minWidth:0}}><legend>WhatsApp number</legend><div style={{display:'flex',gap:8,flexWrap:'wrap'}}><select aria-label="Country calling code" value={country} onChange={e=>{C(e.target.value);update(e.target.value,number)}} style={{flex:'1 1 155px',minWidth:0}}>{codes.map(c=><option key={c.country} value={c.country}>{label(c)}</option>)}</select><input aria-label="WhatsApp phone number" type="tel" inputMode="tel" autoComplete="tel-national" required value={number} placeholder="Phone number" onChange={e=>{N(e.target.value);update(country,e.target.value)}} style={{flex:'1 1 130px',minWidth:0}}/></div><small>Choose your country, then enter your local number.</small></fieldset>
