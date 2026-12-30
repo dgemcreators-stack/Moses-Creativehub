@@ -11,7 +11,8 @@ export async function POST(req:Request){
   for(const key of ['Full name','Business or brand name','Email address','Service required','Project description','Target audience','Project goals','Preferred deadline','Budget range'])if(!details[key])return NextResponse.json({error:'Missing required information.'},{status:400});
   if(!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(details['Email address']))return NextResponse.json({error:'Invalid email.'},{status:400});
   const token=String(body.token||'');
-  if(!token||!process.env.TURNSTILE_SECRET_KEY)return NextResponse.json({error:'Enquiry verification is not configured.'},{status:503});
+  if(!process.env.TURNSTILE_SECRET_KEY)return NextResponse.json({error:'Server verification key is missing. Please contact the administrator.'},{status:503});
+  if(!token)return NextResponse.json({error:'Please complete the verification challenge before submitting.'},{status:400});
   const verify=await fetch('https://challenges.cloudflare.com/turnstile/v0/siteverify',{method:'POST',headers:{'Content-Type':'application/x-www-form-urlencoded'},body:new URLSearchParams({secret:process.env.TURNSTILE_SECRET_KEY,response:token})});
   const verdict=await verify.json();if(!verdict.success)return NextResponse.json({error:'Verification failed.'},{status:400});
   if(!process.env.NEXT_PUBLIC_SUPABASE_URL||!process.env.SUPABASE_SERVICE_ROLE_KEY)return NextResponse.json({error:'Enquiry storage is not configured.'},{status:503});
