@@ -14,8 +14,8 @@ export default function EnquiryReply({id,details}:{id:string;details:unknown}){
  const get=(k:string)=>typeof fields[k]==='string'?fields[k] as string:'';
  const raw=get('WhatsApp number')||get('Phone number');
  let phone=raw.replace(/[^0-9]/g,'').replace(/^00/,'');
- if(/^0[789]\\d{9}$/.test(phone))phone='234'+phone.slice(1);
- const valid=/^[1-9]\\d{7,14}$/.test(phone);
+ if(/^0[789]\d{9}$/.test(phone))phone='234'+phone.slice(1);
+ const valid=/^[1-9]\d{7,14}$/.test(phone);
  const name=get('Full name')||'there';
  const draft=message.trim()||`Hello ${name}, thank you for your enquiry to Moses Creativehub about ${get('Service required')||'your design project'}. I have received your request and would love to discuss the details with you.`;
  const wa=valid?'https://wa.me/'+phone+'?text='+encodeURIComponent(draft):'';
