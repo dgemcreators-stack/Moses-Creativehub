@@ -36,3 +36,10 @@ a:focus-visible,button:focus-visible,input:focus-visible,select:focus-visible,su
 .services details a{color:var(--deep);text-decoration:underline;text-underline-offset:4px}
 @media(max-width:760px){.hero h1{font-size:clamp(42px,10.3vw,76px);letter-spacing:-.07em}.section{padding:70px 6vw}.hero{padding:8vh 6vw 25px}.hero-bottom{align-items:start;flex-direction:column;gap:12px}.scroll{margin-top:32px}.form input[type=checkbox]{width:auto}.filters{flex-direction:column}.process{grid-template-columns:1fr}.projects{grid-template-columns:1fr}}
 @media(prefers-reduced-motion:reduce){*,*::before,*::after{scroll-behavior:auto!important;animation-duration:.01ms!important;transition-duration:.01ms!important}}
+
+
+/* Preserve original artwork proportions in portfolio and project detail views. */
+.project img{width:100%;height:auto;aspect-ratio:auto;object-fit:contain;background:transparent}
+.project{overflow:visible}
+.project:hover img{transform:none}
+img.cover{display:block;width:100%;height:auto;max-height:none;object-fit:contain;background:transparent}
