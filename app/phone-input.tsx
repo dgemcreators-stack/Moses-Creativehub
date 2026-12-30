@@ -6,6 +6,6 @@ const label=(c:{country:string;dial:string})=>`${names.of(c.country)||c.country}
 export default function PhoneInput({onChange,country,number,setCountry,setNumber}:{onChange:(value:string)=>void;country:string;number:string;setCountry:(v:string)=>void;setNumber:(v:string)=>void}){
  const C=setCountry,N=setNumber;
  const dial=codes.find(c=>c.country===country)?.dial||'234';
- const update=(c:string,n:string)=>{const d=codes.find(x=>x.country===c)?.dial||'234';const digits=n.replace(/\\D/g,'');const local=d==='39'?digits:digits.replace(/^0+/,'');onChange(local?'+'+d+local:'')};
+ const update=(c:string,n:string)=>{const d=codes.find(x=>x.country===c)?.dial||'234';const digits=n.replace(/\D/g,'');const local=d==='39'?digits:digits.replace(/^0+/,'');onChange(local?'+'+d+local:'')};
  return <fieldset style={{border:0,padding:0,margin:0,minWidth:0}}><legend>WhatsApp number</legend><div style={{display:'flex',gap:8,flexWrap:'wrap'}}><select aria-label="Country calling code" value={country} onChange={e=>{C(e.target.value);update(e.target.value,number)}} style={{flex:'1 1 155px',minWidth:0}}>{codes.map(c=><option key={c.country} value={c.country}>{label(c)}</option>)}</select><input aria-label="WhatsApp phone number" type="tel" inputMode="tel" autoComplete="tel-national" required value={number} placeholder="Phone number" onChange={e=>{N(e.target.value);update(country,e.target.value)}} style={{flex:'1 1 130px',minWidth:0}}/></div><small>Choose your country, then enter your local number.</small></fieldset>
 }
