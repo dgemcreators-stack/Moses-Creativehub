@@ -14,7 +14,14 @@ export async function POST(req:Request){
   if(!process.env.TURNSTILE_SECRET_KEY)return NextResponse.json({error:'Server verification key is missing. Please contact the administrator.'},{status:503});
   if(!token)return NextResponse.json({error:'Please complete the verification challenge before submitting.'},{status:400});
   const verify=await fetch('https://challenges.cloudflare.com/turnstile/v0/siteverify',{method:'POST',headers:{'Content-Type':'application/x-www-form-urlencoded'},body:new URLSearchParams({secret:process.env.TURNSTILE_SECRET_KEY,response:token})});
-  const verdict=await verify.json();if(!verdict.success)return NextResponse.json({error:'Verification failed.'},{status:400});
+  const verdict=await verify.json();
+  if(!verdict.success){
+   const codes=Array.isArray(verdict['error-codes'])?verdict['error-codes']:[];
+   console.error('Turnstile verification rejected',codes);
+   if(codes.includes('invalid-input-secret')||codes.includes('missing-input-secret'))return NextResponse.json({error:'Verification configuration error. Please contact the administrator.'},{status:503});
+   if(codes.includes('timeout-or-duplicate'))return NextResponse.json({error:'Verification expired. Refresh the page and try again.'},{status:400});
+   return NextResponse.json({error:'Verification rejected. Please refresh and try again.'},{status:400});
+  }
   if(!process.env.NEXT_PUBLIC_SUPABASE_URL||!process.env.SUPABASE_SERVICE_ROLE_KEY)return NextResponse.json({error:'Enquiry storage is not configured.'},{status:503});
   const supabase=createClient(process.env.NEXT_PUBLIC_SUPABASE_URL,process.env.SUPABASE_SERVICE_ROLE_KEY);
   const {error}=await supabase.from('enquiries').insert({details});if(error)throw error;
