@@ -1,4 +1,3 @@
-import {studioEmail,sendMail} from '../../../lib/mail';
 import {NextResponse} from 'next/server';
 import {createClient} from '@supabase/supabase-js';
 export const runtime='nodejs';
@@ -29,7 +28,6 @@ export async function POST(req:Request){
   if(!process.env.NEXT_PUBLIC_SUPABASE_URL||!process.env.SUPABASE_SERVICE_ROLE_KEY)return NextResponse.json({error:'Enquiry storage is not configured.'},{status:503});
   const supabase=createClient(process.env.NEXT_PUBLIC_SUPABASE_URL,process.env.SUPABASE_SERVICE_ROLE_KEY);
   const {error}=await supabase.from('enquiries').insert({details});if(error){console.error('Enquiry storage error',error.code,error.message);return NextResponse.json({error:'Enquiry storage failed. Please contact the administrator.'},{status:500});}
-  try{const to=await studioEmail();await sendMail(to,'New design enquiry — Moses Creativehub',Object.entries(details).map(([k,v])=>k+': '+v).join('\n'),details['Email address']);}catch(e){console.error('Enquiry notification failed',e instanceof Error?e.message:'Unknown error');}
   return NextResponse.json({ok:true});
  }catch(e){console.error('Enquiry processing error',e instanceof Error?e.message:'Unexpected error');return NextResponse.json({error:'Unable to process enquiry. Please try again later.'},{status:500})}
 
