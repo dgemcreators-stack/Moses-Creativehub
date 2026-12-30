@@ -9,7 +9,7 @@ export async function POST(req:Request){
   const allowed=['Full name','Business or brand name','Email address','Phone number','Service required','Project description','Target audience','Project goals','Preferred deadline','Budget range','Additional requirements'];
   const details:Record<string,string>={};
   for(const key of allowed){const value=body.details[key];if(value!==undefined&&(typeof value!=='string'||value.length>4000))return NextResponse.json({error:'Invalid field.'},{status:400});if(typeof value==='string')details[key]=value.trim();}
-  for(const key of ['Full name','Business or brand name','Email address','Service required','Project description','Target audience','Project goals','Preferred deadline','Budget range'])if(!details[key])return NextResponse.json({error:'Missing required information.'},{status:400});
+  for(const key of ['Full name','Business or brand name','Email address','Phone number','Service required','Project description','Budget range'])if(!details[key])return NextResponse.json({error:'Missing required information.'},{status:400});
   if(!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(details['Email address']))return NextResponse.json({error:'Invalid email.'},{status:400});
   const token=typeof body.token==='string'?body.token:'';
   if(!process.env.TURNSTILE_SECRET_KEY)return NextResponse.json({error:'Server verification key is missing. Please contact the administrator.'},{status:503});
