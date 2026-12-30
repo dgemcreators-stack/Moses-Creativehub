@@ -14,10 +14,10 @@ export default function EnquiryReply({id,details}:{id:string;details:unknown}){
  const draft=`Hello ${name}, thank you for your enquiry to Moses Creativehub about ${get('Service required')||'your design project'}. I have received your request and would love to discuss the details with you.`;
  const reply=message??draft;
  const wa=valid?'https://wa.me/'+phone+'?text='+encodeURIComponent(reply):'';
- const gmail=validEmail?'https://mail.google.com/mail/?view=cm&fs=1&to='+encodeURIComponent(email)+'&su='+encodeURIComponent('Re: Your design enquiry — Moses Creativehub')+'&body='+encodeURIComponent(reply):'';
+ const gmail=validEmail?'mailto:'+encodeURIComponent(email)+'?subject='+encodeURIComponent('Re: Your design enquiry — Moses Creativehub')+'&body='+encodeURIComponent(reply):'';
  return <article className="case-section"><h3>Enquiry from {name}</h3><dl>{Object.entries(fields).filter(([k,v])=>typeof v==='string'&&v.trim()).map(([k,v])=><div key={k} style={{marginBottom:12}}><dt><strong>{k==='Phone number'?'WhatsApp number':k}</strong></dt><dd style={{marginLeft:0,whiteSpace:'pre-wrap',overflowWrap:'anywhere'}}>{String(v)}</dd></div>)}</dl>
  {wa?<a className="dark" href={wa} target="_blank" rel="noopener noreferrer">Reply on WhatsApp ↗</a>:<p>No valid WhatsApp number available.</p>}
  <div className="form"><label>Reply message<textarea maxLength={10000} value={reply} onChange={e=>M(e.target.value)} /></label><button type="button" onClick={()=>M(draft)}>Reset reply message</button>
- {gmail?<a className="dark" href={gmail} target="_blank" rel="noopener noreferrer">Reply in Gmail ↗</a>:<p>No valid client email address available for this enquiry.</p>}
+ {gmail?<a className="dark" href={gmail}>Reply in email app ↗</a>:<p>No valid client email address available for this enquiry.</p>}
  </div></article>
 }
