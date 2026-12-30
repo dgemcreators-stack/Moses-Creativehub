@@ -8,7 +8,7 @@ import ProjectEditor from './project-editor';
 import ClientManager from './client-manager';
 import {useEffect,useState} from 'react';
 import {db,Project,categories,services} from '../lib/db';
-const nav=[['Work','/portfolio'],['Services','/services'],['About','/about'],['Contact','/contact']];
+const nav=[['Home','/'],['Work','/portfolio'],['Services','/services'],['About','/about'],['Contact','/contact']];
 export default function Studio({path=[]}:{path?:string[]}){
 const settings=useSettings(); const page=path[0]||'home'; const [menu,M]=useState(false),[projects,P]=useState<Project[]>([]),[loaded,L]=useState(false),[err,E]=useState(''),[q,Q]=useState(''),[cat,C]=useState('All Projects'),[step,S]=useState(0),[sent,T]=useState(false),[busy,B]=useState(false),[form,F]=useState<Record<string,string>>({}),[session,A]=useState(false),[admin,A2]=useState(false);
 useEffect(()=>{if(!db){L(true);return} db.from('projects').select('*').eq('published',true).order('sort_order').then(({data,error})=>{if(error)E(error.message);else P(data||[]);L(true)}); db.auth.getSession().then(({data})=>{A(!!data.session);if(data.session)db!.from('admins').select('user_id').eq('user_id',data.session.user.id).maybeSingle().then(({data:a})=>A2(!!a))});},[]);
