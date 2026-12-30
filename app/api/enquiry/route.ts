@@ -27,9 +27,9 @@ export async function POST(req:Request){
   if(verdict.action!=='enquiry'||!hosts.includes(verdict.hostname))return NextResponse.json({error:'Verification origin or action mismatch.'},{status:400});
   if(!process.env.NEXT_PUBLIC_SUPABASE_URL||!process.env.SUPABASE_SERVICE_ROLE_KEY)return NextResponse.json({error:'Enquiry storage is not configured.'},{status:503});
   const supabase=createClient(process.env.NEXT_PUBLIC_SUPABASE_URL,process.env.SUPABASE_SERVICE_ROLE_KEY);
-  const {error}=await supabase.from('enquiries').insert({details});if(error)throw error;
+  const {error}=await supabase.from('enquiries').insert({details});if(error){console.error('Enquiry storage error',error.code,error.message);return NextResponse.json({error:'Enquiry storage failed. Please contact the administrator.'},{status:500});}
   return NextResponse.json({ok:true});
- }catch(e){return NextResponse.json({error:'Unable to process enquiry.'},{status:500})}
+ }catch(e){console.error('Enquiry processing error',e instanceof Error?e.message:'Unexpected error');return NextResponse.json({error:'Unable to process enquiry. Please try again later.'},{status:500})}
 
 }
 
