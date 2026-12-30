@@ -36,3 +36,5 @@ export async function POST(req:Request){
 // Redeploy to load updated Turnstile environment variables.
 
 // Refresh deployment after environment configuration.
+
+// Trigger production deployment for enquiry verification update.
