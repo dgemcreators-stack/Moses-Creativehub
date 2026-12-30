@@ -1,3 +1,4 @@
+import {createClient} from '@supabase/supabase-js';
 import {NextResponse} from 'next/server';
 import {serviceDb,studioEmail,sendMail} from '../../../../lib/mail';
 export const runtime='nodejs';
@@ -7,8 +8,10 @@ export async function POST(req:Request){
  if(!token)return NextResponse.json({error:'Sign in required.'},{status:401});
  const db=serviceDb();const {data:{user},error:authError}=await db.auth.getUser(token);
  if(authError||!user)return NextResponse.json({error:'Sign in required.'},{status:401});
- const {data:admin,error:adminError}=await db.from('admins').select('user_id').eq('user_id',user.id).maybeSingle();
- if(adminError||!admin)return NextResponse.json({error:'Administrator access required.'},{status:403});
+ const userDb=createClient(process.env.NEXT_PUBLIC_SUPABASE_URL!,process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY!,{global:{headers:{Authorization:'Bearer '+token}},auth:{persistSession:false,autoRefreshToken:false}});
+ const {data:admin,error:adminError}=await userDb.from('admins').select('user_id').eq('user_id',user.id).maybeSingle();
+ if(adminError){console.error('Admin authorization lookup failed',adminError.code,adminError.message);return NextResponse.json({error:'Unable to verify administrator access. Please sign in again.'},{status:403});}
+ if(!admin)return NextResponse.json({error:'Administrator access required.'},{status:403});
  const body=await req.json();if(typeof body.id!=='string'||typeof body.message!=='string'||!body.message.trim()||body.message.length>10000)return NextResponse.json({error:'Invalid reply.'},{status:400});
  const {data:enquiry,error}=await db.from('enquiries').select('details').eq('id',body.id).single();
  const to=enquiry?.details?.['Email address'];
