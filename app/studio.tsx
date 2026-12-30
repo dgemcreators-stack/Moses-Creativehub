@@ -55,10 +55,10 @@ function Verification({onToken}:{onToken:(v:string)=>void}){
   if(!site)return;
   const w=window as any,el=document.getElementById('challenge');if(!el)return;
   let active=true,id:any;
-  const fail=()=>{if(active){onToken('');Q('Verification could not load. Please retry.')}}; 
-  const render=()=>{if(!active)return;try{if(!w.turnstile){fail();return}id=w.turnstile.render(el,{sitekey:site,action:'enquiry',retry:'auto',callback:(v:string)=>{if(active){Q('');onToken(v)}},'expired-callback':()=>{if(active){onToken('');Q('Verification expired. Please retry.')}},'error-callback':()=>{fail();return true}})}catch{fail()}};
+  const fail=(code?:string)=>{if(active){onToken('');Q(code ? `Verification failed (code ${code}). Please retry.` : 'Verification could not load. Please retry.')}}; 
+  const render=()=>{if(!active)return;try{if(!w.turnstile){fail();return}id=w.turnstile.render(el,{sitekey:site,action:'enquiry',retry:'auto',callback:(v:string)=>{if(active){Q('');onToken(v)}},'expired-callback':()=>{if(active){onToken('');Q('Verification expired. Please retry.')}},'error-callback':(code:string)=>{fail(code);return true}})}catch{fail()}};
   let script:HTMLScriptElement|undefined;
-  if(w.turnstile)render();else{script=document.createElement('script');script.src='https://challenges.cloudflare.com/turnstile/v0/api.js?render=explicit';script.async=true;script.onload=render;script.onerror=fail;document.head.appendChild(script)}
+  if(w.turnstile)render();else{script=document.createElement('script');script.src='https://challenges.cloudflare.com/turnstile/v0/api.js?render=explicit';script.async=true;script.onload=render;script.onerror=()=>fail();document.head.appendChild(script)}
   return()=>{active=false;if(id!==undefined)w.turnstile?.remove(id);script?.remove()}
  },[site,attempt]);
  return site?<div><div id="challenge"/>{error&&<p role="alert">{error} <button type="button" onClick={()=>{Q('');onToken('');R(v=>v+1)}}>Retry verification</button></p>}</div>:<p>Submission verification is not configured.</p>;
