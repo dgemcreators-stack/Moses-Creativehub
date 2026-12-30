@@ -20,3 +20,5 @@ export async function POST(req:Request){
   return NextResponse.json({ok:true});
  }catch(e){return NextResponse.json({error:'Unable to process enquiry.'},{status:500})}
 }
+
+// Redeploy to load updated Turnstile environment variables.
