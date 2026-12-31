@@ -16,7 +16,7 @@ export function VisitorTracker({path}:{path:string}){
     if(document.referrer){try{const u=new URL(document.referrer);if(u.hostname!==location.hostname)source=u.hostname.slice(0,120)}catch{}}
     const key='mc_last_view';if(sessionStorage.getItem(key)===path)return;
     sessionStorage.setItem(key,path);
-    void fetch('/api/analytics',{method:'POST',headers:{'Content-Type':'application/json',...(data.session?{Authorization:'Bearer '+data.session.access_token}:{})},body:JSON.stringify({session,path,source}),keepalive:true}).catch(()=>{});
+    void fetch('/api/analytics',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({session,path,source}),keepalive:true}).catch(()=>{});
    }catch{}
   });
   return()=>{active=false};
