@@ -32,7 +32,7 @@ export async function GET(req:Request){
   const since=new Date();since.setUTCHours(0,0,0,0);since.setUTCDate(since.getUTCDate()-days+1);
   // Paginate to avoid the default 1,000-row API limit.
   const previousSince=new Date(since);previousSince.setUTCDate(previousSince.getUTCDate()-days);
-  const {count:previousViews,error:previousError}=await db.from('site_analytics').select('id',{count:'exact',head:true}).gte('created_at',previousSince.toISOString()).lt('created_at',since.toISOString());
+  const {count:previousViews,error:previousError}=await db.from('site_analytics').select('id',{count:'exact',head:true}).gte('created_at',previousSince.toISOString()).lt('created_at',since.toISOString()).neq('path','/whatsapp-click');
   if(previousError)return NextResponse.json({error:'Unable to load previous traffic'},{status:503});
   const daily:Record<string,{views:number; sessions:Set<string>}>={},pages:Record<string,number>={},sources:Record<string,number>={};
   const sessions=new Set<string>();let total=0,whatsappClicks=0;const projects:Record<string,number>={};
