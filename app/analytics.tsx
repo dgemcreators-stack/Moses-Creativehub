@@ -43,6 +43,7 @@ export function VisitorTracker({path}:{path:string}){
 }
 type Report={whatsappClicks:number;projects:Record<string,number>;total:number;previousViews:number;visitors:number;daily:{date:string;views:number;visitors:number}[];pages:Record<string,number>;sources:Record<string,number>};
 export function Analytics(){
+ const [resetting,Z]=useState(false),[notice,N]=useState('');
  const [days,D]=useState(7),[report,R]=useState<Report|null>(null),[error,E]=useState(''),[loading,L]=useState(true),[refresh,F]=useState(0);
  useEffect(()=>{let live=true;L(true);E('');R(null);
   async function load(){try{
@@ -57,6 +58,16 @@ export function Analytics(){
  const rank=(items:Record<string,number>)=>Object.entries(items).sort((a,b)=>b[1]-a[1]).map(([name,count])=><p key={name} style={{display:'flex',justifyContent:'space-between',gap:12}}><span>{name}</span><b>{count}</b></p>);
  return <section className="section inner"><small>STUDIO ADMIN / INSIGHTS</small><h2>Website Analytics</h2>
  <p>Live website traffic. Counts start when tracking is enabled; signed-in visits are excluded. Dates are UTC.</p>
+ <p><button disabled={resetting} onClick={async()=>{
+  if(!confirm('Permanently delete all recorded analytics views and clicks? This cannot be undone.'))return;
+  Z(true);N('');try{
+   const {data}=await db!.auth.getSession();if(!data.session)throw new Error('Sign in again.');
+   const res=await fetch('/api/analytics',{method:'DELETE',headers:{Authorization:'Bearer '+data.session.access_token}});
+   const json=await res.json();if(!res.ok)throw new Error(json.error||'Reset failed');
+   N('Analytics reset successfully. New visits will be counted from now.');F(v=>v+1);
+  }catch(e){N(e instanceof Error?e.message:'Reset failed')}finally{Z(false)}
+ }}> {resetting?'Resetting…':'Reset all analytics to zero'} </button></p>
+ {notice&&<p role="status">{notice}</p>}
  <div className="actions"><select value={days} onChange={e=>D(Number(e.target.value))} aria-label="Analytics period"><option value={7}>Last 7 days</option><option value={30}>Last 30 days</option><option value={90}>Last 90 days</option></select><button className="dark" onClick={()=>F(v=>v+1)}>Refresh</button></div>
  {loading?<p>Loading analytics…</p>:error?<p role="alert">{error}</p>:report&&<>
  <div className="process"><div><small>PAGE VIEWS</small><h3>{report.total}</h3></div><div><small>ESTIMATED SESSIONS</small><h3>{report.visitors}</h3></div></div>
