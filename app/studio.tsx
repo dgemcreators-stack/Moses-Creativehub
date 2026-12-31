@@ -1,4 +1,5 @@
 "use client";
+import {notifyIndexNow} from './indexnow';
 import {Analytics,VisitorTracker} from './analytics';
 import EnquiryReply from './enquiry-reply';
 import PhoneInput from './phone-input';
@@ -48,7 +49,7 @@ function Account({isAdmin,session,admin}:{isAdmin:boolean;session:boolean;admin:
 const [email,E]=useState(''),[pass,P]=useState(''),[msg,M]=useState(''),[items,I]=useState<Project[]>([]),[enqs,N]=useState<{id:string;details:unknown}[]>([]),[title,T]=useState(''),[image,G]=useState(''),[category,C]=useState(categories[0]),[desc,D]=useState(''),[featured,F]=useState(false),[published,U]=useState(false);
 function refresh(){if(db){db.from('projects').select('*').order('sort_order').then(({data,error})=>error?M(error.message):I(data||[]));db.from('enquiries').select('id,details').then(({data,error})=>error?M(error.message):N(data||[]))}}
 useEffect(()=>{if(admin)refresh()},[admin]);
-async function save(){if(!db)return;const {error}=await db.from('projects').insert({title,category,description:desc,image,featured,published});M(error?error.message:'Project saved.');if(!error){T('');G('');D('');refresh()}}
+async function save(){if(!db)return;const {data,error}=await db.from('projects').insert({title,category,description:desc,image,featured,published}).select('id').single();M(error?error.message:'Project saved.');if(!error){T('');G('');D('');refresh();if(published&&data&&!await notifyIndexNow(data.id))M('Project saved. Search notification failed.')}}
 if(!db)return <section className="section inner"><h2>Portal unavailable</h2><p>Connect Supabase to enable secure access.</p></section>;
 return <section className="section inner admin-account"><style>{` .admin-account,.admin-workspace{max-width:1200px;margin:auto}.admin-account .admin-panel{border:1px solid #d8d5d1;border-radius:14px;padding:18px 22px;margin:14px 0;background:#fff;color:#171717}.admin-panel summary{cursor:pointer;font-weight:650;font-size:1.1rem}.admin-panel[open] summary{margin-bottom:20px}.admin-nav{display:flex;flex-wrap:wrap;gap:8px;padding:16px;background:#f4f3f1;border:1px solid #dedbd7;border-radius:16px}.admin-nav button{border:1px solid #d5d2ce;background:white;color:#242424;border-radius:9px;padding:10px 16px;cursor:pointer}.admin-nav button[aria-pressed=true]{background:#5b0c09;color:white;border-color:#5b0c09}.admin-workspace{padding:0 5% 40px}.admin-content{margin-top:18px;border:1px solid #dedbd7;border-radius:18px;background:#fff;color:#171717;overflow:hidden}.admin-content .section{padding:24px}.admin-account .between{gap:10px;flex-wrap:wrap}
  .enquiry-card{border:1px solid #ddd8d3;border-radius:14px;background:#fff;margin:12px 0;overflow:hidden;color:#171717}
