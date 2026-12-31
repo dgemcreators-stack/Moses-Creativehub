@@ -54,7 +54,6 @@ export function MediaLibrary(){
    const response=await fetch('/api/media-delete',{method:'POST',headers:{'Content-Type':'application/json','Authorization':'Bearer '+session.access_token},body:JSON.stringify({ids})});
    const result=await response.json();
    if(!response.ok)throw Error(result.error||'Bulk deletion failed.');
-   const deleted=new Set(items.filter(a=>ids.includes(a.id)).filter(a=>!result.kept||true).slice(0,result.deleted||0).map(a=>a.id));
    if(result.deleted===0){M(result.message||'No images were deleted.');return}
    await load();
    Select(v=>v.filter(id=>!ids.includes(id)));
