@@ -3,8 +3,6 @@ import {createClient} from '@supabase/supabase-js';
 export const runtime='nodejs';
 export async function DELETE(req:Request){
  try{
- const origin=req.headers.get('origin');
- if(!origin||new URL(origin).host!==new URL(req.url).host)return NextResponse.json({error:'Forbidden'},{status:403});
  const url=process.env.NEXT_PUBLIC_SUPABASE_URL, anon=process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY, service=process.env.SUPABASE_SERVICE_ROLE_KEY;
  if(!url||!anon||!service)return NextResponse.json({error:'Storage unavailable'},{status:503});
  const token=req.headers.get('authorization')?.match(/^Bearer (.+)$/)?.[1];
