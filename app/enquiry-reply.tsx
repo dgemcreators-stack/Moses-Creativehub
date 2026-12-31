@@ -15,9 +15,9 @@ export default function EnquiryReply({id,details}:{id:string;details:unknown}){
  const reply=message??draft;
  const wa=valid?'https://wa.me/'+phone+'?text='+encodeURIComponent(reply):'';
  const gmail=validEmail?'mailto:'+encodeURIComponent(email)+'?subject='+encodeURIComponent('Re: Your design enquiry — Moses Creativehub')+'&body='+encodeURIComponent(reply):'';
- return <article className="case-section"><h3>Enquiry from {name}</h3><dl>{Object.entries(fields).filter(([k,v])=>typeof v==='string'&&v.trim()).map(([k,v])=><div key={k} style={{marginBottom:12}}><dt><strong>{k==='Phone number'?'WhatsApp number':k}</strong></dt><dd style={{marginLeft:0,whiteSpace:'pre-wrap',overflowWrap:'anywhere'}}>{String(v)}</dd></div>)}</dl>
+ return <details className="enquiry-card"><summary><span className="enquiry-avatar">{name.charAt(0).toUpperCase()}</span><span><strong>{name}</strong><small>{get('Service required')||'Design enquiry'} · {get('Business or brand name')||'Client enquiry'}</small></span><span className="enquiry-open">View enquiry ↗</span></summary><div className="enquiry-body"><dl>{Object.entries(fields).filter(([k,v])=>typeof v==='string'&&v.trim()).map(([k,v])=><div key={k} style={{marginBottom:12}}><dt><strong>{k==='Phone number'?'WhatsApp number':k}</strong></dt><dd style={{marginLeft:0,whiteSpace:'pre-wrap',overflowWrap:'anywhere'}}>{String(v)}</dd></div>)}</dl>
  {wa?<a className="dark" href={wa} target="_blank" rel="noopener noreferrer">Reply on WhatsApp ↗</a>:<p>No valid WhatsApp number available.</p>}
  <div className="form"><label>Reply message<textarea maxLength={10000} value={reply} onChange={e=>M(e.target.value)} /></label><button type="button" onClick={()=>M(draft)}>Reset reply message</button>
  {gmail?<a className="dark" href={gmail}>Reply in email app ↗</a>:<p>No valid client email address available for this enquiry.</p>}
- </div></article>
+ </div></div></details>
 }
