@@ -16,11 +16,24 @@ export async function POST(req:Request){
   if(error||admin!==true)return NextResponse.json({error:'Forbidden'},{status:403});
   const raw=await req.text();if(raw.length>500)return NextResponse.json({error:'Invalid request'},{status:400});
   const body=JSON.parse(raw);
-  if(typeof body.id!=='string'||!/^[a-zA-Z0-9_-]{1,100}$/.test(body.id))return NextResponse.json({error:'Invalid project'},{status:400});
-  // Only an administrator may notify the fixed host. Also supports removed projects.
+  let ids:string[]=[];
+  if(body.all===true){
+   const {data,error:e}=await db.from('projects').select('id').eq('published',true).limit(10000);
+   if(e)throw e;ids=(data||[]).map(p=>String(p.id));
+  }else{
+   if(typeof body.id!=='string'||!/^[a-zA-Z0-9_-]{1,100}$/.test(body.id))return NextResponse.json({error:'Invalid project'},{status:400});
+   ids=[body.id];
+  }
   const origin='https://'+host;
-  const response=await fetch('https://api.indexnow.org/indexnow',{method:'POST',headers:{'Content-Type':'application/json; charset=utf-8'},body:JSON.stringify({host,key,urlList:[origin+'/',origin+'/portfolio',origin+'/portfolio/'+encodeURIComponent(body.id)]}),signal:AbortSignal.timeout(10000),cache:'no-store'});
-  if(!response.ok){console.error('IndexNow rejected',response.status);return NextResponse.json({error:'IndexNow notification failed',status:response.status},{status:502})}
-  return NextResponse.json({ok:true,status:response.status});
- }catch{ return NextResponse.json({error:'IndexNow notification unavailable'},{status:503}) }
+  const urls=[origin+'/',origin+'/portfolio',...ids.filter(id=>/^[a-zA-Z0-9_-]{1,100}$/.test(id)).map(id=>origin+'/portfolio/'+encodeURIComponent(id))];
+  let status=0,ok=false;
+  try{
+   const response=await fetch('https://api.indexnow.org/indexnow',{method:'POST',headers:{'Content-Type':'application/json; charset=utf-8'},body:JSON.stringify({host,key,urlList:urls}),signal:AbortSignal.timeout(10000),cache:'no-store'});
+   status=response.status;ok=response.ok;
+  }catch{}
+  const {error:logError}=await db.from('indexnow_logs').insert({success:ok,http_status:status||null,url_count:urls.length,project_id:body.all===true?null:body.id});
+  if(logError)return NextResponse.json({error:'Notification attempted, but history could not be saved. Run the IndexNow SQL setup.',status},{status:503});
+  if(!ok)return NextResponse.json({error:'IndexNow notification failed',status},{status:502});
+  return NextResponse.json({ok:true,status,urlCount:urls.length});
+ }catch{return NextResponse.json({error:'IndexNow notification unavailable'},{status:503})}
 }
