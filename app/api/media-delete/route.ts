@@ -2,6 +2,27 @@ import {NextResponse} from 'next/server';
 import {createClient} from '@supabase/supabase-js';
 export const runtime='nodejs';
 export const dynamic='force-dynamic';
+
+const removeUrl=(value:unknown,target:string):unknown=>{
+ if(typeof value==='string')return value===target?undefined:value.includes(target)?value.replaceAll(target,''):value;
+ if(Array.isArray(value))return value.map(item=>removeUrl(item,target)).filter(item=>item!==undefined);
+ if(value&&typeof value==='object'){
+  const result:Record<string,unknown>={};
+  for(const [key,item] of Object.entries(value as Record<string,unknown>)){
+   const next=removeUrl(item,target);
+   if(next!==undefined)result[key]=next;
+  }
+  return result;
+ }
+ return value;
+};
+const findUrls=(value:unknown):string[]=>{
+ if(typeof value==='string')return /^https?:\/\//i.test(value)?[value]:[];
+ if(Array.isArray(value))return value.flatMap(findUrls);
+ if(value&&typeof value==='object')return Object.values(value as Record<string,unknown>).flatMap(findUrls);
+ return [];
+};
+
 export async function POST(req:Request){
  try{
   const url=process.env.NEXT_PUBLIC_SUPABASE_URL,anon=process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY,service=process.env.SUPABASE_SERVICE_ROLE_KEY;
@@ -21,46 +42,55 @@ export async function POST(req:Request){
   if(assetError)return NextResponse.json({error:'Could not load selected images: '+assetError.message},{status:500});
   if(!assets?.length)return NextResponse.json({error:'No selected images were found.'},{status:404});
   const [projects,settings,testimonials]=await Promise.all([
-   db.from('projects').select('image,case_study'),
-   db.from('site_settings').select('content'),
-   db.from('testimonials').select('photo')
+   db.from('projects').select('id,title,image,case_study,published'),
+   db.from('site_settings').select('id,content'),
+   db.from('testimonials').select('id,photo')
   ]);
-  if(projects.error||settings.error||testimonials.error)return NextResponse.json({error:'Could not check image usage. Nothing was deleted.'},{status:500});
-  // Inspect actual stored values, not serialized object keys or formatting.
-  // This avoids false positives caused by searching a whole JSON document as text.
-  const containsUrl=(value:unknown,target:string):boolean=>{
-   if(typeof value==='string')return value===target||value.includes(target);
-   if(Array.isArray(value))return value.some(item=>containsUrl(item,target));
-   if(value&&typeof value==='object')return Object.values(value as Record<string,unknown>).some(item=>containsUrl(item,target));
-   return false;
-  };
-  const references=(a:{url:string})=>{
-   const found:string[]=[];
-   for(const p of projects.data||[]){
-    if(p.image===a.url)found.push('Portfolio project cover');
-    if(containsUrl(p.case_study,a.url))found.push('Portfolio project case study');
+  if(projects.error||settings.error||testimonials.error)return NextResponse.json({error:'Could not load website content. Nothing was changed.'},{status:500});
+
+  let projectUpdates=0,settingsUpdates=0,testimonialUpdates=0;
+  for(const asset of assets){
+   for(const project of projects.data||[]){
+    const coverRemoved=project.image===asset.url;
+    const caseStudy=removeUrl(project.case_study,asset.url);
+    const caseStudyChanged=JSON.stringify(caseStudy)!==JSON.stringify(project.case_study);
+    if(!coverRemoved&&!caseStudyChanged)continue;
+    let nextImage=project.image;
+    let nextPublished=project.published;
+    if(coverRemoved){
+     const replacement=findUrls(caseStudy)[0];
+     nextImage=replacement||'';
+     if(!replacement)nextPublished=false;
+    }
+    const {error}=await db.from('projects').update({image:nextImage,case_study:caseStudy,published:nextPublished}).eq('id',project.id);
+    if(error)return NextResponse.json({error:'Could not remove an image from project "'+project.title+'": '+error.message},{status:500});
+    project.image=nextImage;project.case_study=caseStudy;project.published=nextPublished;projectUpdates++;
    }
-   for(const x of settings.data||[])if(containsUrl(x.content,a.url))found.push('Website settings');
-   for(const x of testimonials.data||[])if(x.photo===a.url)found.push('Testimonial photo');
-   return [...new Set(found)];
-  };
-  const checked=assets.map(a=>({asset:a,usedIn:references(a)}));
-  const safe=checked.filter(x=>x.usedIn.length===0).map(x=>x.asset);
-  const kept=checked.filter(x=>x.usedIn.length>0);
-  // Remove every selected item from the admin library. Only delete the actual
-  // storage object when no live website content references it.
-  for(let i=0;i<safe.length;i+=100){
-   const batch=safe.slice(i,i+100);
-   const {error}=await db.storage.from('portfolio').remove(batch.map(a=>a.path));
-   if(error)return NextResponse.json({error:'Storage deletion failed: '+error.message,deleted:0},{status:500});
+   for(const setting of settings.data||[]){
+    const content=removeUrl(setting.content,asset.url);
+    if(JSON.stringify(content)===JSON.stringify(setting.content))continue;
+    const {error}=await db.from('site_settings').update({content}).eq('id',setting.id);
+    if(error)return NextResponse.json({error:'Could not remove an image from website settings: '+error.message},{status:500});
+    setting.content=content;settingsUpdates++;
+   }
+   for(const testimonial of testimonials.data||[]){
+    if(testimonial.photo!==asset.url)continue;
+    const {error}=await db.from('testimonials').update({photo:null}).eq('id',testimonial.id);
+    if(error)return NextResponse.json({error:'Could not remove a testimonial image: '+error.message},{status:500});
+    testimonial.photo=null;testimonialUpdates++;
+   }
+  }
+  for(let i=0;i<assets.length;i+=100){
+   const {error}=await db.storage.from('portfolio').remove(assets.slice(i,i+100).map(a=>a.path));
+   if(error)return NextResponse.json({error:'Website references were removed, but storage deletion failed: '+error.message},{status:500});
   }
   const {data:removed,error:deleteError}=await db.from('media_assets').delete().in('id',assets.map(a=>a.id)).select('id');
-  if(deleteError)return NextResponse.json({error:'Could not remove images from the media library: '+deleteError.message},{status:500});
+  if(deleteError)return NextResponse.json({error:'Website references were removed, but the Media Library records could not be deleted: '+deleteError.message},{status:500});
   const removedCount=(removed||[]).length;
   if(removedCount!==assets.length)return NextResponse.json({error:'Only '+removedCount+' of '+assets.length+' selected library records were removed. Refresh and try again.'},{status:500});
   return NextResponse.json({
-   deleted:removedCount,storageDeleted:safe.length,kept:kept.length,
-   message:removedCount+' image(s) removed from the Media Library. '+safe.length+' unused file(s) permanently deleted. '+kept.length+' file(s) still used by your website were safely kept online so existing portfolio pages do not break.'
+   deleted:removedCount,storageDeleted:assets.length,projectUpdates,settingsUpdates,testimonialUpdates,
+   message:removedCount+' image(s) deleted from the Media Library and removed from published website content. '+projectUpdates+' project record(s), '+settingsUpdates+' website setting(s), and '+testimonialUpdates+' testimonial image(s) updated.'
   });
- }catch(e){console.error('Media bulk delete failed',e instanceof Error?e.message:'unknown');return NextResponse.json({error:'Unexpected server error while deleting images.'},{status:500});}
+ }catch(e){console.error('Media deletion failed',e instanceof Error?e.message:'unknown');return NextResponse.json({error:'Unexpected server error while deleting images.'},{status:500});}
 }
