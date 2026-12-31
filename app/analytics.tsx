@@ -1,0 +1,46 @@
+"use client";
+import {useEffect,useState} from 'react';
+import {db} from '../lib/db';
+export function VisitorTracker({path}:{path:string}){
+ useEffect(()=>{
+  if(!db||!/^\/(?:portfolio(?:\/[a-zA-Z0-9_-]+)?|services|about|contact|start)?$/.test(path))return;
+  let active=true;
+  db.auth.getSession().then(({data})=>{
+   if(!active||data.session)return; // Exclude signed-in studio and client activity.
+   try{
+    let session=sessionStorage.getItem('mc_visit');
+    if(!session){session=crypto.randomUUID();sessionStorage.setItem('mc_visit',session)}
+    let source='Direct';
+    if(document.referrer){try{const u=new URL(document.referrer);if(u.hostname!==location.hostname)source=u.hostname.slice(0,120)}catch{}}
+    const key='mc_last_view';if(sessionStorage.getItem(key)===path)return;
+    sessionStorage.setItem(key,path);
+    void fetch('/api/analytics',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({session,path,source}),keepalive:true}).catch(()=>{});
+   }catch{}
+  });
+  return()=>{active=false};
+ },[path]);
+ return null;
+}
+type Report={total:number;visitors:number;daily:{date:string;views:number;visitors:number}[];pages:Record<string,number>;sources:Record<string,number>};
+export function Analytics(){
+ const [days,D]=useState(30),[report,R]=useState<Report|null>(null),[error,E]=useState(''),[loading,L]=useState(true),[refresh,F]=useState(0);
+ useEffect(()=>{let live=true;setLoading(true);setError('');setReport(null);
+  async function load(){try{
+   const {data}=await db!.auth.getSession();if(!data.session)throw new Error('Sign in to view analytics.');
+   const res=await fetch('/api/analytics?days='+days,{headers:{Authorization:'Bearer '+data.session.access_token},cache:'no-store'});
+   const json=await res.json();if(!res.ok)throw new Error(json.error||'Unable to load analytics');
+   if(live)R(json);
+  }catch(e){if(live)E(e instanceof Error?e.message:'Unable to load analytics')}finally{if(live)L(false)}}
+  if(db)void load();return()=>{live=false};
+ },[days,refresh]);
+ const rank=(items:Record<string,number>)=>Object.entries(items).sort((a,b)=>b[1]-a[1]).map(([name,count])=><p key={name} style={{display:'flex',justifyContent:'space-between',gap:12}}><span>{name}</span><b>{count}</b></p>);
+ return <section className="section inner"><small>STUDIO ADMIN / INSIGHTS</small><h2>Website Analytics</h2>
+ <p>Page views and estimated browser-tab sessions. Dates are UTC. Tracking starts after setup; signed-in visits are excluded.</p>
+ <div className="actions"><select value={days} onChange={e=>D(Number(e.target.value))} aria-label="Analytics period"><option value={7}>Last 7 days</option><option value={30}>Last 30 days</option><option value={90}>Last 90 days</option></select><button className="dark" onClick={()=>F(v=>v+1)}>Refresh</button></div>
+ {loading?<p>Loading analytics…</p>:error?<p role="alert">{error}</p>:report&&<>
+ <div className="process"><div><small>PAGE VIEWS</small><h3>{report.total}</h3></div><div><small>ESTIMATED SESSIONS</small><h3>{report.visitors}</h3></div></div>
+ <h3>Daily traffic</h3><table style={{width:'100%',textAlign:'left'}}><thead><tr><th>Date (UTC)</th><th>Views</th><th>Sessions</th></tr></thead><tbody>{Array.from({length:days},(_,i)=>{const d=new Date();d.setUTCDate(d.getUTCDate()-i);const date=d.toISOString().slice(0,10);const row=report.daily.find(r=>r.date===date);return <tr key={date}><td>{date}</td><td>{row?.views||0}</td><td>{row?.visitors||0}</td></tr>})}</tbody></table>
+ <h3>Discovery sources</h3>{Object.keys(report.sources).length?rank(report.sources):<p>No visits recorded yet.</p>}
+ <h3>Most viewed pages</h3>{Object.keys(report.pages).length?rank(report.pages):<p>No views recorded yet.</p>}
+ </>}</section>;
+}
