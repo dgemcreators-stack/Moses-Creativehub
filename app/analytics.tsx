@@ -33,6 +33,7 @@ export function Analytics(){
   }catch(e){if(live)E(e instanceof Error?e.message:'Unable to load analytics')}finally{if(live)L(false)}}
   if(db)void load();else{E('Analytics connection unavailable.');L(false)}return()=>{live=false};
  },[days,refresh]);
+ useEffect(()=>{const timer=setInterval(()=>F(v=>v+1),60000);return()=>clearInterval(timer)},[]);
  const rank=(items:Record<string,number>)=>Object.entries(items).sort((a,b)=>b[1]-a[1]).map(([name,count])=><p key={name} style={{display:'flex',justifyContent:'space-between',gap:12}}><span>{name}</span><b>{count}</b></p>);
  return <section className="section inner"><small>STUDIO ADMIN / INSIGHTS</small><h2>Website Analytics</h2>
  <p>Live website traffic. Counts start when tracking is enabled; signed-in visits are excluded. Dates are UTC.</p>
