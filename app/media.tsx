@@ -43,9 +43,28 @@ export function MediaLibrary(){
  useEffect(()=>{void load()},[]);
  async function upload(files:File[]|null){if(!files||busy)return;const list=Array.from(files);if(!list.length)return;B(true);let next=0,ok=0,done=0;const errors:string[]=[];Progress({done:0,total:list.length});M('Preparing '+list.length+' designs…');const worker=async()=>{while(true){const index=next++;if(index>=list.length)return;const f=list[index];try{await uploadImage(f);ok++}catch(e){errors.push(f.name+': '+(e instanceof Error?e.message:String(e)))}finally{done++;Progress({done,total:list.length});M('Uploading designs · '+done+' of '+list.length+' complete · '+ok+' successful')}}};try{await Promise.all(Array.from({length:Math.min(4,list.length)},()=>worker()));M(ok+' of '+list.length+' designs uploaded successfully.'+(errors.length?' '+errors.length+' failed: '+errors.slice(0,5).join(' | '):' Select the designs you want to place in a brand collection.'));VisibleCount(60);await load()}finally{B(false)}}
  async function save(a:Asset){if(!db)return;const {error}=await db.from('media_assets').update({name:a.name,alt:a.alt}).eq('id',a.id);M(error?.message||'Media details saved.')}
- async function remove(a:Asset){if(!db)return; const [projects,settings,testimonials]=await Promise.all([db.from('projects').select('image,case_study'),db.from('site_settings').select('content'),db.from('testimonials').select('photo')]); if(projects.error||settings.error||testimonials.error){M('Could not verify media references.');return} if([projects.data,settings.data,testimonials.data].some(x=>JSON.stringify(x).includes(a.url))){M('This asset is in use. Remove its references first.');return} if(!confirm('Delete this unused asset permanently?'))return;
- const {error}=await db.storage.from('portfolio').remove([a.path]);if(error){M(error.message);return}
- const res=await db.from('media_assets').delete().eq('id',a.id);M(res.error?.message||'Deleted.');void load()}
+ async function remove(a:Asset){
+  if(!db||busy)return;
+  const [projects,settings,testimonials]=await Promise.all([
+   db.from('projects').select('id,title,image,case_study'),
+   db.from('site_settings').select('content'),
+   db.from('testimonials').select('photo')
+  ]);
+  if(projects.error||settings.error||testimonials.error){M('Could not check whether this image is being used. '+(projects.error?.message||settings.error?.message||testimonials.error?.message||''));return}
+  const referenced=[...(projects.data||[]).filter(p=>p.image===a.url||JSON.stringify(p.case_study||{}).includes(a.url)).map(p=>p.title),...(settings.data||[]).filter(x=>JSON.stringify(x.content||{}).includes(a.url)).map(()=> 'Website settings'),...(testimonials.data||[]).filter(x=>x.photo===a.url).map(()=> 'A testimonial')];
+  if(referenced.length){M('Cannot delete this image yet. It is being used by: '+referenced.join(', ')+'. Remove it from those places first.');return}
+  if(!confirm('Permanently delete '+a.name+' from the media library and storage?'))return;
+  B(true);M('Deleting image…');
+  try{
+   const {error:storageError}=await db.storage.from('portfolio').remove([a.path]);
+   if(storageError)throw Error('Storage deletion failed: '+storageError.message);
+   const {data,error:rowError}=await db.from('media_assets').delete().eq('id',a.id).select('id');
+   if(rowError)throw Error('Media record deletion failed: '+rowError.message);
+   if(!data?.length)throw Error('The image record was not deleted. Check the media_assets delete permission in Supabase.');
+   I(v=>v.filter(x=>x.id!==a.id));Select(v=>v.filter(id=>id!==a.id));M('Image deleted successfully.');
+  }catch(e){M(e instanceof Error?e.message:String(e));void load()}
+  finally{B(false)}
+ }
  const shown=items.filter(a=>a.name.toLowerCase().includes(q.toLowerCase()));
  return <section className="section"><small>ADMIN / MEDIA</small><h2>Media library.</h2><label>Upload any number of images (5 MB each)<input type="file" accept="image/jpeg,image/png,image/webp" multiple disabled={busy} onChange={e=>{const files=Array.from(e.currentTarget.files||[]);e.currentTarget.value='';void upload(files)}}/></label>{msg&&<p role="status" style={{overflowWrap:'anywhere',fontWeight:600}}>{msg}</p>}{busy&&<div aria-live="polite" style={{height:6,background:'#ddd',borderRadius:8,overflow:'hidden',margin:'12px 0'}}><div style={{height:'100%',width:(progress.total?progress.done/progress.total*100:0)+'%',background:'#890B03',transition:'width .2s'}}/></div>}<p>Upload your designs first, then select all the images belonging to one brand and publish them together as a single portfolio collection.</p><label>Collection / brand name<input required value={collectionTitle} onChange={e=>CollectionTitle(e.target.value)} placeholder="e.g. ZOE Family Hub"/></label><label>Portfolio category<select value={category} onChange={e=>Category(e.target.value)}>{categories.map(c=><option key={c}>{c}</option>)}</select></label><label><input type="checkbox" checked={featured} onChange={e=>Featured(e.target.checked)}/> Feature on homepage</label><p>{selected.length} designs selected. The first selected design will be the cover; the rest will appear inside the collection.</p><button disabled={busy||!selected.length||!collectionTitle.trim()} onClick={()=>void publish()}>Publish as one collection ({selected.length})</button><button disabled={busy} onClick={()=>Select(shown.slice(0,visibleCount).map(a=>a.id))}>Select all shown</button><button disabled={busy} onClick={()=>Select([])}>Clear selection</button><label>Search media<input value={q} onChange={e=>Q(e.target.value)}/></label><div className="projects">{shown.slice(0,visibleCount).map(a=><article key={a.id}><label><input type="checkbox" checked={selected.includes(a.id)} disabled={busy} onChange={()=>toggle(a.id)}/> Select for collection</label><img className="cover" src={a.url} alt={a.alt||a.name} loading="lazy" decoding="async"/><label>Name<input value={a.name} onChange={e=>I(v=>v.map(x=>x.id===a.id?{...x,name:e.target.value}:x))}/></label><label>Alt text<input value={a.alt} onChange={e=>I(v=>v.map(x=>x.id===a.id?{...x,alt:e.target.value}:x))}/></label><button onClick={()=>void save(a)}>Save</button> <button onClick={()=>void remove(a)}>Delete</button></article>)}</div>{shown.length>visibleCount&&<button disabled={busy} onClick={()=>VisibleCount(v=>v+60)}>Load 60 more designs</button>}</section>
 }
