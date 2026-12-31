@@ -22,7 +22,7 @@ useEffect(()=>{if(page==='start'){const service=new URLSearchParams(window.locat
 const [phoneCountry,setPhoneCountry]=useState('NG'),[phoneNumber,setPhoneNumber]=useState('');
 const field=(name:string,value:string)=>F(f=>({...f,[name]:value}));
 const [verificationVersion,resetVerification]=useState(0);
-const canonicalCategory=(value:string)=>({ 'Advertising Design':'Advertising & Campaign Design','Campaign Design':'Advertising & Campaign Design','Editorial Design':'Graphic Design','Church & Ministry Design':'Graphic Design','Digital Design':'Graphic Design','Print Design':'Graphic Design','Creative Direction':'Graphic Design'} as Record<string,string>)[value]||value;
+const canonicalCategory=(value:string)=>({ 'Advertising Design':'Advertising & Campaign Design','Campaign Design':'Advertising & Campaign Design','Editorial Design':'Graphic Design','Digital Design':'Graphic Design','Print Design':'Graphic Design','Creative Direction':'Graphic Design'} as Record<string,string>)[value]||value;
 const filtered=projects.filter(p=>(cat==='All Projects'||canonicalCategory(p.category)===cat)&&p.title.toLowerCase().includes(q.toLowerCase()));
 const [limit,LIMIT]=useState(12);
 const [folder,Folder]=useState('');
