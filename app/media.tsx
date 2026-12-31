@@ -7,12 +7,13 @@ export async function uploadImage(f:File){
  const ext=({'image/jpeg':'jpg','image/png':'png','image/webp':'webp'} as Record<string,string>)[f.type];
  if(!ext)throw Error('Use JPG, PNG or WebP images.');
  if(f.size>5000000)throw Error('Image exceeds 5 MB. Please reduce its size and try again.');
- const path=crypto.randomUUID()+'.'+ext;
+ const bytes=new Uint8Array(16); crypto.getRandomValues(bytes);
+ const path=Array.from(bytes,b=>b.toString(16).padStart(2,'0')).join('')+'.'+ext;
  const {error}=await db.storage.from('portfolio').upload(path,f,{contentType:f.type});
- if(error)throw Error(error.message);
+ if(error)throw Error('Storage upload failed: '+error.message);
  const url=db.storage.from('portfolio').getPublicUrl(path).data.publicUrl;
  const {error:err}=await db.from('media_assets').insert({path,url,name:f.name,alt:''});
- if(err)throw Error(err.message);
+ if(err)throw Error('Media library save failed: '+err.message);
  return url;
 }
 export function MediaLibrary(){
