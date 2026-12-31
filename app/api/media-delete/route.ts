@@ -34,12 +34,24 @@ export async function POST(req:Request){
    if(value&&typeof value==='object')return Object.values(value as Record<string,unknown>).some(item=>containsUrl(item,target));
    return false;
   };
-  const used=(a:{url:string})=>
-   (projects.data||[]).some((p:any)=>p.image===a.url||containsUrl(p.case_study,a.url))||
-   (settings.data||[]).some((x:any)=>containsUrl(x.content,a.url))||
-   (testimonials.data||[]).some((x:any)=>x.photo===a.url);
-  const safe=assets.filter(a=>!used(a)),kept=assets.length-safe.length;
-  if(!safe.length)return NextResponse.json({deleted:0,kept,message:'All selected images are currently in use and were kept.'});
+  const references=(a:{url:string})=>{
+   const found:string[]=[];
+   for(const p of projects.data||[]){
+    if(p.image===a.url)found.push('Portfolio project cover');
+    if(containsUrl(p.case_study,a.url))found.push('Portfolio project case study');
+   }
+   for(const x of settings.data||[])if(containsUrl(x.content,a.url))found.push('Website settings');
+   for(const x of testimonials.data||[])if(x.photo===a.url)found.push('Testimonial photo');
+   return [...new Set(found)];
+  };
+  const checked=assets.map(a=>({asset:a,usedIn:references(a)}));
+  const safe=checked.filter(x=>x.usedIn.length===0).map(x=>x.asset);
+  const kept=checked.filter(x=>x.usedIn.length>0);
+  if(!safe.length)return NextResponse.json({
+   deleted:0,kept:kept.length,
+   details:kept.map(x=>({name:x.asset.path,usedIn:x.usedIn})),
+   message:'No images were deleted because the selected files are referenced by website content. The details below show where each match was found.'
+  });
   for(let i=0;i<safe.length;i+=100){
    const batch=safe.slice(i,i+100);
    const {error}=await db.storage.from('portfolio').remove(batch.map(a=>a.path));
