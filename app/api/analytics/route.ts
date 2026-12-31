@@ -31,6 +31,9 @@ export async function GET(req:Request){
   const days=Math.min(90,Math.max(1,Number(new URL(req.url).searchParams.get('days'))||30));
   const since=new Date();since.setUTCHours(0,0,0,0);since.setUTCDate(since.getUTCDate()-days+1);
   // Paginate to avoid the default 1,000-row API limit.
+  const previousSince=new Date(since);previousSince.setUTCDate(previousSince.getUTCDate()-days);
+  const {count:previousViews,error:previousError}=await db.from('site_analytics').select('id',{count:'exact',head:true}).gte('created_at',previousSince.toISOString()).lt('created_at',since.toISOString());
+  if(previousError)return NextResponse.json({error:'Unable to load previous traffic'},{status:503});
   const daily:Record<string,{views:number; sessions:Set<string>}>={},pages:Record<string,number>={},sources:Record<string,number>={};
   const sessions=new Set<string>();let total=0;
   for(let offset=0;;offset+=1000){
@@ -39,6 +42,6 @@ export async function GET(req:Request){
    for(const r of data||[]){const day=r.created_at.slice(0,10);daily[day]??={views:0,sessions:new Set()};daily[day].views++;daily[day].sessions.add(r.session_id);sessions.add(r.session_id);pages[r.path]=(pages[r.path]||0)+1;sources[r.source]=(sources[r.source]||0)+1;total++;}
    if(!data||data.length<1000)break;
   }
-  return NextResponse.json({total,visitors:sessions.size,daily:Object.entries(daily).map(([date,v])=>({date,views:v.views,visitors:v.sessions.size})),pages,sources},{headers:{'Cache-Control':'no-store'}});
+  return NextResponse.json({total,previousViews:previousViews||0,visitors:sessions.size,daily:Object.entries(daily).map(([date,v])=>({date,views:v.views,visitors:v.sessions.size})),pages,sources},{headers:{'Cache-Control':'no-store'}});
  }catch{return NextResponse.json({error:'Unable to load analytics'},{status:500})}
 }
