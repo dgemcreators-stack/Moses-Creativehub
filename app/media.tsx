@@ -45,34 +45,21 @@ export function MediaLibrary(){
  async function save(a:Asset){if(!db)return;const {error}=await db.from('media_assets').update({name:a.name,alt:a.alt}).eq('id',a.id);M(error?.message||'Media details saved.')}
  async function removeSelected(){
   if(!db||busy||!selected.length)return;
-  const chosen=items.filter(a=>selected.includes(a.id));
-  if(!chosen.length){M('Select images to delete first.');return}
-  if(!confirm('Permanently delete '+chosen.length+' selected image'+(chosen.length===1?'':'s')+'? Images used by portfolio projects, website settings or testimonials will be kept.'))return;
-  B(true);M('Checking selected images…');
+  const ids=[...selected];
+  if(!confirm('Permanently delete '+ids.length+' selected image'+(ids.length===1?'':'s')+'? Images used by the website will be protected.'))return;
+  B(true);M('Deleting selected images…');
   try{
-   const [projects,settings,testimonials]=await Promise.all([
-    db.from('projects').select('image,case_study'),
-    db.from('site_settings').select('content'),
-    db.from('testimonials').select('photo')
-   ]);
-   if(projects.error||settings.error||testimonials.error)throw Error('Could not verify image references. '+(projects.error?.message||settings.error?.message||testimonials.error?.message||''));
-   const used=(a:Asset)=> (projects.data||[]).some(p=>p.image===a.url||JSON.stringify(p.case_study||{}).includes(a.url))||(settings.data||[]).some(x=>JSON.stringify(x.content||{}).includes(a.url))||(testimonials.data||[]).some(x=>x.photo===a.url);
-   const safe=chosen.filter(a=>!used(a)),kept=chosen.length-safe.length;
-   if(!safe.length){M('None deleted: all '+kept+' selected images are currently in use.');return}
-   let removed=0;
-   for(let i=0;i<safe.length;i+=100){
-    const batch=safe.slice(i,i+100);
-    const {error}=await db.storage.from('portfolio').remove(batch.map(a=>a.path));
-    if(error)throw Error('Storage deletion stopped after '+removed+' images: '+error.message);
-    const {data,error:rowError}=await db.from('media_assets').delete().in('id',batch.map(a=>a.id)).select('id');
-    if(rowError)throw Error('Storage files removed, but media records could not be deleted: '+rowError.message);
-    removed+=(data||[]).length;
-   }
-   const deletedIds=new Set(safe.slice(0,removed).map(a=>a.id));
-   I(v=>v.filter(a=>!deletedIds.has(a.id)));
-   Select(v=>v.filter(id=>!deletedIds.has(id)));
-   M(removed+' image'+(removed===1?'':'s')+' deleted successfully.'+(kept?' '+kept+' kept because they are in use.':''));
-  }catch(e){M(e instanceof Error?e.message:String(e));void load()}
+   const {data:{session},error:sessionError}=await db.auth.getSession();
+   if(sessionError||!session?.access_token)throw Error('Your admin session has expired. Sign in again.');
+   const response=await fetch('/api/media-delete',{method:'POST',headers:{'Content-Type':'application/json','Authorization':'Bearer '+session.access_token},body:JSON.stringify({ids})});
+   const result=await response.json();
+   if(!response.ok)throw Error(result.error||'Bulk deletion failed.');
+   const deleted=new Set(items.filter(a=>ids.includes(a.id)).filter(a=>!result.kept||true).slice(0,result.deleted||0).map(a=>a.id));
+   if(result.deleted===0){M(result.message||'No images were deleted.');return}
+   await load();
+   Select(v=>v.filter(id=>!ids.includes(id)));
+   M(result.message||'Deleted '+result.deleted+' images.');
+  }catch(e){M(e instanceof Error?e.message:String(e));}
   finally{B(false)}
  }
  async function remove(a:Asset){
