@@ -10,6 +10,8 @@ export async function POST(req:Request){
   const origin=req.headers.get('origin');
   if(!origin||new URL(origin).host!==new URL(req.url).host)return NextResponse.json({error:'Forbidden'},{status:403});
   const db=database();if(!db)return NextResponse.json({error:'Not configured'},{status:503});
+  // Never record authenticated traffic, including the studio owner.
+  if(req.headers.get('authorization'))return NextResponse.json({ok:true,excluded:true});
   const raw=await req.text();if(raw.length>1500)return NextResponse.json({error:'Too large'},{status:413});
   const {session,path,source}=JSON.parse(raw);
   if(typeof session!=='string'||!/^[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i.test(session)||typeof path!=='string'||!/^\/(?:portfolio(?:\/[a-zA-Z0-9_-]+)?|services|about|contact|start|whatsapp-click)?$/.test(path)||typeof source!=='string'||source.length>120)return NextResponse.json({error:'Invalid event'},{status:400});
