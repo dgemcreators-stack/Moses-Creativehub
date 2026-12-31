@@ -6,7 +6,7 @@ import {Analytics,VisitorTracker} from './analytics';
 import EnquiryReply from './enquiry-reply';
 import PhoneInput from './phone-input';
 import Portal from './portal';
-import {MediaLibrary} from './media';
+import {MediaLibrary,uploadImage} from './media';
 import {Testimonials,TestimonialEditor} from './testimonials';
 import {ApprovalManager} from './approvals';
 import {SettingsEditor,useSettings} from './settings';
