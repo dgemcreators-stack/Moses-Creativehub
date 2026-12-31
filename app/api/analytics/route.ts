@@ -25,8 +25,9 @@ export async function GET(req:Request){
   if(!token)return NextResponse.json({error:'Unauthorized'},{status:401});
   const {data:{user},error:authError}=await db.auth.getUser(token);
   if(authError||!user)return NextResponse.json({error:'Unauthorized'},{status:401});
-  const {data:admin,error:adminError}=await db.from('admins').select('user_id').eq('user_id',user.id).maybeSingle();
-  if(adminError||!admin)return NextResponse.json({error:'Forbidden'},{status:403});
+  const userDb=createClient(process.env.NEXT_PUBLIC_SUPABASE_URL!,process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY!,{global:{headers:{Authorization:'Bearer '+token}},auth:{persistSession:false,autoRefreshToken:false}});
+  const {data:admin,error:adminError}=await userDb.rpc('is_studio_admin');
+  if(adminError||admin!==true)return NextResponse.json({error:'Forbidden'},{status:403});
   const days=Math.min(90,Math.max(1,Number(new URL(req.url).searchParams.get('days'))||30));
   const since=new Date();since.setUTCHours(0,0,0,0);since.setUTCDate(since.getUTCDate()-days+1);
   // Paginate to avoid the default 1,000-row API limit.
