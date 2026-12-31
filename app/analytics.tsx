@@ -3,6 +3,8 @@ import {useEffect,useState} from 'react';
 import {db} from '../lib/db';
 export function VisitorTracker({path}:{path:string}){
  useEffect(()=>{
+  if(path==="/admin"||path.startsWith("/admin/")){try{localStorage.setItem("mc_exclude_owner","1")}catch{};return}
+  try{if(localStorage.getItem("mc_exclude_owner")==="1")return}catch{}
   if(!db||!/^\/(?:portfolio(?:\/[a-zA-Z0-9_-]+)?|services|about|contact|start)?$/.test(path))return;
   let active=true;
   db.auth.getSession().then(({data})=>{
@@ -14,13 +16,14 @@ export function VisitorTracker({path}:{path:string}){
     if(document.referrer){try{const u=new URL(document.referrer);if(u.hostname!==location.hostname)source=u.hostname.slice(0,120)}catch{}}
     const key='mc_last_view';if(sessionStorage.getItem(key)===path)return;
     sessionStorage.setItem(key,path);
-    void fetch('/api/analytics',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({session,path,source}),keepalive:true}).catch(()=>{});
+    void fetch('/api/analytics',{method:'POST',headers:{'Content-Type':'application/json',...(data.session?{Authorization:'Bearer '+data.session.access_token}:{})},body:JSON.stringify({session,path,source}),keepalive:true}).catch(()=>{});
    }catch{}
   });
   return()=>{active=false};
  },[path]);
  useEffect(()=>{
   if(!db)return;
+  try{if(localStorage.getItem("mc_exclude_owner")==="1")return}catch{}
   const onClick=(e:MouseEvent)=>{
    const link=(e.target as Element)?.closest?.('a[href]');
    if(!link)return;
