@@ -59,3 +59,21 @@ export async function GET(req:Request){
   return NextResponse.json({total,whatsappClicks,projects,previousViews:previousViews||0,visitors:sessions.size,daily:Object.entries(daily).map(([date,v])=>({date,views:v.views,visitors:v.sessions.size})),pages,sources},{headers:{'Cache-Control':'no-store'}});
  }catch{return NextResponse.json({error:'Unable to load analytics'},{status:500})}
 }
+
+export async function DELETE(req:Request){
+ try{
+  const origin=req.headers.get('origin');
+  if(!origin||new URL(origin).host!==new URL(req.url).host)return NextResponse.json({error:'Forbidden'},{status:403});
+  const db=database();if(!db)return NextResponse.json({error:'Analytics not configured'},{status:503});
+  const token=req.headers.get('authorization')?.replace(/^Bearer /,'');
+  if(!token)return NextResponse.json({error:'Unauthorized'},{status:401});
+  const {data:{user},error:authError}=await db.auth.getUser(token);
+  if(authError||!user)return NextResponse.json({error:'Unauthorized'},{status:401});
+  const userDb=createClient(process.env.NEXT_PUBLIC_SUPABASE_URL!,process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY!,{global:{headers:{Authorization:'Bearer '+token}},auth:{persistSession:false,autoRefreshToken:false}});
+  const {data:admin,error:adminError}=await userDb.rpc('is_studio_admin');
+  if(adminError||admin!==true)return NextResponse.json({error:'Forbidden'},{status:403});
+  const {error}=await db.from('site_analytics').delete().not('id','is',null);
+  if(error)return NextResponse.json({error:'Unable to reset analytics'},{status:503});
+  return NextResponse.json({ok:true});
+ }catch{return NextResponse.json({error:'Unable to reset analytics'},{status:500})}
+}
