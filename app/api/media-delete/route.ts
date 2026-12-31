@@ -26,7 +26,18 @@ export async function POST(req:Request){
    db.from('testimonials').select('photo')
   ]);
   if(projects.error||settings.error||testimonials.error)return NextResponse.json({error:'Could not check image usage. Nothing was deleted.'},{status:500});
-  const used=(a:any)=>(projects.data||[]).some((p:any)=>p.image===a.url||JSON.stringify(p.case_study||{}).includes(a.url))||(settings.data||[]).some((x:any)=>JSON.stringify(x.content||{}).includes(a.url))||(testimonials.data||[]).some((x:any)=>x.photo===a.url);
+  // Inspect actual stored values, not serialized object keys or formatting.
+  // This avoids false positives caused by searching a whole JSON document as text.
+  const containsUrl=(value:unknown,target:string):boolean=>{
+   if(typeof value==='string')return value===target||value.includes(target);
+   if(Array.isArray(value))return value.some(item=>containsUrl(item,target));
+   if(value&&typeof value==='object')return Object.values(value as Record<string,unknown>).some(item=>containsUrl(item,target));
+   return false;
+  };
+  const used=(a:{url:string})=>
+   (projects.data||[]).some((p:any)=>p.image===a.url||containsUrl(p.case_study,a.url))||
+   (settings.data||[]).some((x:any)=>containsUrl(x.content,a.url))||
+   (testimonials.data||[]).some((x:any)=>x.photo===a.url);
   const safe=assets.filter(a=>!used(a)),kept=assets.length-safe.length;
   if(!safe.length)return NextResponse.json({deleted:0,kept,message:'All selected images are currently in use and were kept.'});
   for(let i=0;i<safe.length;i+=100){
