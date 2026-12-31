@@ -47,19 +47,20 @@ export async function POST(req:Request){
   const checked=assets.map(a=>({asset:a,usedIn:references(a)}));
   const safe=checked.filter(x=>x.usedIn.length===0).map(x=>x.asset);
   const kept=checked.filter(x=>x.usedIn.length>0);
-  if(!safe.length)return NextResponse.json({
-   deleted:0,kept:kept.length,
-   details:kept.map(x=>({name:x.asset.path,usedIn:x.usedIn})),
-   message:'No images were deleted because the selected files are referenced by website content. The details below show where each match was found.'
-  });
+  // Remove every selected item from the admin library. Only delete the actual
+  // storage object when no live website content references it.
   for(let i=0;i<safe.length;i+=100){
    const batch=safe.slice(i,i+100);
    const {error}=await db.storage.from('portfolio').remove(batch.map(a=>a.path));
    if(error)return NextResponse.json({error:'Storage deletion failed: '+error.message,deleted:0},{status:500});
-   const {data,error:deleteError}=await db.from('media_assets').delete().in('id',batch.map(a=>a.id)).select('id');
-   if(deleteError)return NextResponse.json({error:'Image files were removed but library records could not be deleted: '+deleteError.message},{status:500});
-   if((data||[]).length!==batch.length)return NextResponse.json({error:'Only '+(data||[]).length+' of '+batch.length+' library records were deleted. Refresh the media library.'},{status:500});
   }
-  return NextResponse.json({deleted:safe.length,kept,message:safe.length+' image(s) deleted.'+(kept?' '+kept+' image(s) kept because they are in use.':'')});
+  const {data:removed,error:deleteError}=await db.from('media_assets').delete().in('id',assets.map(a=>a.id)).select('id');
+  if(deleteError)return NextResponse.json({error:'Could not remove images from the media library: '+deleteError.message},{status:500});
+  const removedCount=(removed||[]).length;
+  if(removedCount!==assets.length)return NextResponse.json({error:'Only '+removedCount+' of '+assets.length+' selected library records were removed. Refresh and try again.'},{status:500});
+  return NextResponse.json({
+   deleted:removedCount,storageDeleted:safe.length,kept:kept.length,
+   message:removedCount+' image(s) removed from the Media Library. '+safe.length+' unused file(s) permanently deleted. '+kept.length+' file(s) still used by your website were safely kept online so existing portfolio pages do not break.'
+  });
  }catch(e){console.error('Media bulk delete failed',e instanceof Error?e.message:'unknown');return NextResponse.json({error:'Unexpected server error while deleting images.'},{status:500});}
 }
