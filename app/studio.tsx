@@ -1,6 +1,7 @@
 "use client";
 import {notifyIndexNow} from './indexnow';
 import Indexing from './indexing';
+import Promotion from './promotion';
 import {Analytics,VisitorTracker} from './analytics';
 import EnquiryReply from './enquiry-reply';
 import PhoneInput from './phone-input';
@@ -91,7 +92,7 @@ function CaseStudy({id}:{id:string}){
 
 function AdminWorkspace(){
  const [tab,setTab]=useState('Analytics');
- const tabs=['Analytics','Search indexing','Website settings','Media library','Project editor','Testimonials','Clients','Approvals'];
+ const tabs=['Analytics','Promotion','Search indexing','Website settings','Media library','Project editor','Testimonials','Clients','Approvals'];
  return <section className="admin-workspace"><div className="admin-nav" aria-label="Studio tools">{tabs.map(t=><button key={t} type="button" aria-pressed={tab===t} onClick={()=>setTab(t)}>{t}</button>)}</div><div className="admin-content">
- {tab==='Analytics'&&<Analytics/>}{tab==='Search indexing'&&<Indexing/>}{tab==='Website settings'&&<SettingsEditor/>}{tab==='Media library'&&<MediaLibrary/>}{tab==='Project editor'&&<ProjectEditor/>}{tab==='Testimonials'&&<TestimonialEditor/>}{tab==='Clients'&&<ClientManager/>}{tab==='Approvals'&&<ApprovalManager/>}</div></section>
+ {tab==='Analytics'&&<Analytics/>}{tab==='Promotion'&&<Promotion/>}{tab==='Search indexing'&&<Indexing/>}{tab==='Website settings'&&<SettingsEditor/>}{tab==='Media library'&&<MediaLibrary/>}{tab==='Project editor'&&<ProjectEditor/>}{tab==='Testimonials'&&<TestimonialEditor/>}{tab==='Clients'&&<ClientManager/>}{tab==='Approvals'&&<ApprovalManager/>}</div></section>
 }
