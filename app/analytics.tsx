@@ -24,7 +24,7 @@ export function VisitorTracker({path}:{path:string}){
 type Report={total:number;visitors:number;daily:{date:string;views:number;visitors:number}[];pages:Record<string,number>;sources:Record<string,number>};
 export function Analytics(){
  const [days,D]=useState(30),[report,R]=useState<Report|null>(null),[error,E]=useState(''),[loading,L]=useState(true),[refresh,F]=useState(0);
- useEffect(()=>{let live=true;setLoading(true);setError('');setReport(null);
+ useEffect(()=>{let live=true;L(true);E('');R(null);
   async function load(){try{
    const {data}=await db!.auth.getSession();if(!data.session)throw new Error('Sign in to view analytics.');
    const res=await fetch('/api/analytics?days='+days,{headers:{Authorization:'Bearer '+data.session.access_token},cache:'no-store'});
