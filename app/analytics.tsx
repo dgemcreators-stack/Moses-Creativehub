@@ -13,7 +13,10 @@ export function VisitorTracker({path}:{path:string}){
     let session=sessionStorage.getItem('mc_visit');
     if(!session){session=crypto.randomUUID();sessionStorage.setItem('mc_visit',session)}
     let source='Direct';
+    const campaign=new URLSearchParams(window.location.search).get('utm_source')?.toLowerCase();
+    const allowed:Record<string,string>={instagram:'Instagram',linkedin:'LinkedIn',x:'X',whatsapp:'WhatsApp'};
     if(document.referrer){try{const u=new URL(document.referrer);if(u.hostname!==location.hostname)source=u.hostname.slice(0,120)}catch{}}
+    if(campaign&&Object.prototype.hasOwnProperty.call(allowed,campaign))source=allowed[campaign];
     const key='mc_last_view';if(sessionStorage.getItem(key)===path)return;
     sessionStorage.setItem(key,path);
     void fetch('/api/analytics',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({session,path,source}),keepalive:true}).catch(()=>{});
