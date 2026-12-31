@@ -21,7 +21,7 @@ export function MediaLibrary(){
  function toggle(id:string){Select(v=>v.includes(id)?v.filter(x=>x!==id):[...v,id])}
  async function publish(){
   if(!db||!selected.length||busy)return;
-  const chosen=items.filter(a=>selected.includes(a.id));
+  const chosen=selected.map(id=>items.find(a=>a.id===id)).filter((a):a is Asset=>!!a);
   const title=collectionTitle.trim();
   if(!title){M('Enter the brand or project name before publishing.');return}
   if(!chosen.length){M('Select at least one design.');return}
