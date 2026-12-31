@@ -12,9 +12,21 @@ export async function POST(req:Request){
   const db=database();if(!db)return NextResponse.json({error:'Not configured'},{status:503});
   // Never record authenticated traffic, including the studio owner.
   if(req.headers.get('authorization'))return NextResponse.json({ok:true,excluded:true});
+  // Filter common automated clients before storing visitor events.
+  const agent=req.headers.get('user-agent')||'';
+  if(!agent||/bot|crawler|spider|slurp|bingpreview|facebookexternalhit|whatsapp|headless|lighthouse|pagespeed|curl|wget|python-requests|node-fetch|preview|monitor|uptime|vercel|google-inspectiontool/i.test(agent))
+   return NextResponse.json({ok:true,excluded:true});
   const raw=await req.text();if(raw.length>1500)return NextResponse.json({error:'Too large'},{status:413});
   const {session,path,source}=JSON.parse(raw);
   if(typeof session!=='string'||!/^[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i.test(session)||typeof path!=='string'||!/^\/(?:portfolio(?:\/[a-zA-Z0-9_-]+)?|services|about|contact|start|whatsapp-click)?$/.test(path)||typeof source!=='string'||source.length>120)return NextResponse.json({error:'Invalid event'},{status:400});
+  // Suppress rapid repeat loads of the same page within one browser session.
+  // This is best-effort deduplication; concurrent requests may still overlap.
+  if(path!=='/whatsapp-click'){
+   const cutoff=new Date(Date.now()-30*60*1000).toISOString();
+   const {data:recent,error:lookupError}=await db.from('site_analytics').select('id').eq('session_id',session).eq('path',path).gte('created_at',cutoff).limit(1);
+   if(lookupError)return NextResponse.json({error:'Tracking unavailable'},{status:503});
+   if(recent?.length)return NextResponse.json({ok:true,excluded:true});
+  }
   const {error}=await db.from('site_analytics').insert({session_id:session,path,source});
   if(error)return NextResponse.json({error:'Tracking unavailable'},{status:503});
   return NextResponse.json({ok:true});
