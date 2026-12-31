@@ -8,6 +8,6 @@ export async function generateMetadata():Promise<Metadata>{
  const title=s.seoTitle||'Moses Creativehub | Strategic Creative Studio';
  const description=s.seoDescription||'Strategic visual experiences for businesses, founders and brands ready to make an impact.';
  const origin=process.env.NEXT_PUBLIC_SITE_URL||'https://moses-creativehub.vercel.app';
- return {metadataBase:new URL(origin),title,description,keywords:['Moses Creativehub','creative studio Nigeria','graphic design','brand identity design','logo design','creative direction','visual communication'],robots:{index:true,follow:true},openGraph:{title,description,type:'website',siteName:'Moses Creativehub',url:origin},twitter:{card:'summary',title,description}};
+ return {other:{"msvalidate.01":"6CD86DCF570ADC6EFF55CCDD0CE955C8"},metadataBase:new URL(origin),title,description,keywords:['Moses Creativehub','creative studio Nigeria','graphic design','brand identity design','logo design','creative direction','visual communication'],robots:{index:true,follow:true},openGraph:{title,description,type:'website',siteName:'Moses Creativehub',url:origin},twitter:{card:'summary',title,description}};
 }
 export default function Layout({children}:{children:React.ReactNode}){return <html lang="en"><body>{children}</body></html>}
