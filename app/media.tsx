@@ -63,24 +63,16 @@ export function MediaLibrary(){
  }
  async function remove(a:Asset){
   if(!db||busy)return;
-  const [projects,settings,testimonials]=await Promise.all([
-   db.from('projects').select('id,title,image,case_study'),
-   db.from('site_settings').select('content'),
-   db.from('testimonials').select('photo')
-  ]);
-  if(projects.error||settings.error||testimonials.error){M('Could not check whether this image is being used. '+(projects.error?.message||settings.error?.message||testimonials.error?.message||''));return}
-  const referenced=[...(projects.data||[]).filter(p=>p.image===a.url||JSON.stringify(p.case_study||{}).includes(a.url)).map(p=>p.title),...(settings.data||[]).filter(x=>JSON.stringify(x.content||{}).includes(a.url)).map(()=> 'Website settings'),...(testimonials.data||[]).filter(x=>x.photo===a.url).map(()=> 'A testimonial')];
-  if(referenced.length){M('Cannot delete this image yet. It is being used by: '+referenced.join(', ')+'. Remove it from those places first.');return}
-  if(!confirm('Permanently delete '+a.name+' from the media library and storage?'))return;
-  B(true);M('Deleting image…');
+  if(!confirm('Permanently delete '+a.name+' from the Media Library and the live website?'))return;
+  B(true);M('Removing image from the Media Library and website…');
   try{
-   const {error:storageError}=await db.storage.from('portfolio').remove([a.path]);
-   if(storageError)throw Error('Storage deletion failed: '+storageError.message);
-   const {data,error:rowError}=await db.from('media_assets').delete().eq('id',a.id).select('id');
-   if(rowError)throw Error('Media record deletion failed: '+rowError.message);
-   if(!data?.length)throw Error('The image record was not deleted. Check the media_assets delete permission in Supabase.');
-   I(v=>v.filter(x=>x.id!==a.id));Select(v=>v.filter(id=>id!==a.id));M('Image deleted successfully.');
-  }catch(e){M(e instanceof Error?e.message:String(e));void load()}
+   const {data:{session},error:sessionError}=await db.auth.getSession();
+   if(sessionError||!session?.access_token)throw Error('Your admin session has expired. Sign in again.');
+   const response=await fetch('/api/media-delete',{method:'POST',headers:{'Content-Type':'application/json','Authorization':'Bearer '+session.access_token},body:JSON.stringify({ids:[a.id]})});
+   const result=await response.json();
+   if(!response.ok)throw Error(result.error||'Image deletion failed.');
+   await load();Select(v=>v.filter(id=>id!==a.id));M(result.message||'Image deleted from the library and website.');
+  }catch(e){M(e instanceof Error?e.message:String(e));}
   finally{B(false)}
  }
  const shown=items.filter(a=>a.name.toLowerCase().includes(q.toLowerCase()));
